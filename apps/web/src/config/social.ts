@@ -61,9 +61,9 @@ export function buildFeaturedVideoFromId(
   };
 }
 
-/** Official Sanova Global company page (LinkedIn company id 147080738). */
+/** Official Sanova Global company page. */
 export const SANOVA_LINKEDIN_COMPANY_URL =
-  'https://www.linkedin.com/company/147080738';
+  'https://www.linkedin.com/company/sanova-global';
 
 export function getLinkedInUrl(): string {
   return (
