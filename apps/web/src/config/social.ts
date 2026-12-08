@@ -61,10 +61,14 @@ export function buildFeaturedVideoFromId(
   };
 }
 
+/** Official Sanova Global company page. */
+export const SANOVA_LINKEDIN_COMPANY_URL =
+  'https://www.linkedin.com/company/sanova-global';
+
 export function getLinkedInUrl(): string {
   return (
     process.env.NEXT_PUBLIC_LINKEDIN_URL?.trim() ||
-    'https://www.linkedin.com/company/sanova-global'
+    SANOVA_LINKEDIN_COMPANY_URL
   );
 }
 
