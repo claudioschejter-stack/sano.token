@@ -25,23 +25,23 @@ describe('el correo habla de un solo dominio', () => {
     // just a six digit number.
     delete process.env.EMAIL_CONTACT_ADDRESS;
     delete process.env.CONTACT_FROM_EMAIL;
-    process.env.ONBOARDING_FROM_EMAIL = 'Sanova Global <no-reply@sanovacapital.com>';
+    process.env.ONBOARDING_FROM_EMAIL = 'Sanova Global <acceso@otp.sanovacapital.com>';
 
-    expect(emailContactAddress()).toBe('info@sanovacapital.com');
+    expect(emailContactAddress()).toBe('acceso@otp.sanovacapital.com');
   });
 
   it('sigue al remitente si cambia de dominio, en vez de quedar fijo', () => {
     delete process.env.EMAIL_CONTACT_ADDRESS;
-    process.env.ONBOARDING_FROM_EMAIL = 'Sanova <no-reply@mail.sanovacapital.com>';
+    process.env.ONBOARDING_FROM_EMAIL = 'Sanova <acceso@notify.sanovacapital.com>';
 
-    expect(emailContactAddress()).toBe('info@mail.sanovacapital.com');
+    expect(emailContactAddress()).toBe('acceso@notify.sanovacapital.com');
   });
 
   it('una dirección explícita gana sobre la derivada', () => {
-    process.env.ONBOARDING_FROM_EMAIL = 'Sanova <no-reply@sanovacapital.com>';
-    process.env.EMAIL_CONTACT_ADDRESS = 'soporte@sanovacapital.com';
+    process.env.ONBOARDING_FROM_EMAIL = 'Sanova <acceso@otp.sanovacapital.com>';
+    process.env.EMAIL_CONTACT_ADDRESS = 'soporte@otp.sanovacapital.com';
 
-    expect(emailContactAddress()).toBe('soporte@sanovacapital.com');
+    expect(emailContactAddress()).toBe('soporte@otp.sanovacapital.com');
   });
 
   it('sin arroba no hay dominio', () => {

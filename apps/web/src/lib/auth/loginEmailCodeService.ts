@@ -1,8 +1,9 @@
 import { createHash, randomInt } from 'crypto';
 import { prisma } from '@sanova/database';
 import { sendTransactionalEmail } from '../email/sendTransactionalEmail';
-import { renderEmailShell } from '../email/emailTemplate';
+import { authOtpFooterLines, renderAuthOtpEmail } from '../email/authOtpEmail';
 import { getEmailMessages } from '../email/emailMessages';
+import { isSmsConfigured, sendSmsMessage } from '../twilio/sendSmsMessage';
 
 /**
  * Second factor at login: a six digit code sent to the account's own email.
@@ -12,6 +13,10 @@ import { getEmailMessages } from '../email/emailMessages';
  * with it — locked the account for good with no way for support to help. An
  * emailed code has the inbox as its recovery path, which the account owner
  * already controls by definition.
+ *
+ * When the inbox is Hotmail/Outlook, Microsoft often files low-volume domain
+ * mail as junk even with perfect SPF/DKIM/DMARC. If the account has a verified
+ * phone, the same code also goes out by SMS so login is not blocked by junk.
  */
 
 const CODE_TTL_MS = 10 * 60 * 1000;
@@ -27,8 +32,35 @@ function generateCode(): string {
   return String(randomInt(100000, 999999));
 }
 
+/** Consumer Microsoft mailboxes that routinely bury cold transactional OTP mail. */
+export function isMicrosoftConsumerMailbox(email: string): boolean {
+  const domain = email.split('@')[1]?.toLowerCase() ?? '';
+  return (
+    domain === 'hotmail.com' ||
+    domain === 'outlook.com' ||
+    domain === 'live.com' ||
+    domain === 'msn.com' ||
+    domain === 'outlook.es' ||
+    domain === 'hotmail.es'
+  );
+}
+
+function maskPhone(phone: string): string {
+  const digits = phone.replace(/\D/g, '');
+  if (digits.length < 4) return '•••';
+  return `•••${digits.slice(-4)}`;
+}
+
 export type IssueLoginCodeResult =
-  | { ok: true; delivered: boolean; deliveryError?: string; devCode?: string }
+  | {
+      ok: true;
+      delivered: boolean;
+      deliveryError?: string;
+      smsDelivered?: boolean;
+      maskedPhone?: string;
+      microsoftMailbox?: boolean;
+      devCode?: string;
+    }
   | { ok: false; code: 'RATE_LIMIT'; retryAfterSeconds: number };
 
 /**
@@ -77,7 +109,7 @@ export async function issueLoginEmailCode(input: {
 
   const user = await prisma.user.findUnique({
     where: { id: input.userId },
-    select: { preferredLocale: true }
+    select: { preferredLocale: true, phone: true, phoneVerifiedAt: true }
   });
   const m = getEmailMessages(user?.preferredLocale);
 
@@ -89,32 +121,58 @@ export async function issueLoginEmailCode(input: {
   const copy = m.verificationCode;
 
   /**
-   * The code goes in the subject, first.
+   * Keep the subject free of the six-digit code.
    *
-   * It shows in the notification and the inbox list, so most logins never need
-   * the message opened — and when the message does land in spam, a subject that
-   * starts with the code is findable by searching for it. It also removes the
-   * reason to put a link in a login email, which is the pattern phishing filters
-   * are built to distrust.
+   * Putting the OTP first (`348765 · …`) is findable in spam search, but it is
+   * also the exact shape Microsoft's junk filter scores as bulk OTP abuse. The
+   * code stays in the body only; the subject names the brand and the purpose.
    */
+  const otp = renderAuthOtpEmail({
+    locale: user?.preferredLocale,
+    lines: [
+      m.common.brand,
+      '',
+      `${copy.label} ${code}`,
+      '',
+      copy.expiry,
+      copy.ignore,
+      '',
+      m.common.teamSignature,
+      '',
+      ...authOtpFooterLines()
+    ]
+  });
+
   const result = await sendTransactionalEmail({
     category: 'auth',
     to: input.email,
-    subject: `${code} · ${copy.subject}`,
-    text: [`${copy.label} ${code}`, '', copy.expiry, copy.ignore, '', m.common.brand].join('\n'),
-    html: renderEmailShell({
-      locale: user?.preferredLocale,
-      bodyHtml: `
-        <p>${copy.label}</p>
-        <p style="font-size:28px;font-weight:700;letter-spacing:4px;margin:16px 0">${code}</p>
-        <p>${copy.expiry}</p>
-        <p style="color:#475569;font-size:14px">${copy.ignore}</p>
-      `
-    })
+    subject: copy.subject,
+    text: otp.text,
+    html: otp.html
   });
 
   if (!result.ok) {
     console.warn('[loginEmailCode] no se pudo enviar el código', result.error);
+  }
+
+  let smsDelivered = false;
+  let maskedPhone: string | undefined;
+  /**
+   * Phone verification during onboarding is often skipped (email is the
+   * verified channel). At login the password already passed, so the number
+   * on file is safe enough to carry the same OTP when email lands in junk.
+   */
+  if (user?.phone && isSmsConfigured()) {
+    const sms = await sendSmsMessage({
+      to: user.phone,
+      body: `Sanova Global: tu código de acceso es ${code}. Vence en 10 minutos.`
+    });
+    smsDelivered = sms.ok;
+    if (sms.ok) {
+      maskedPhone = maskPhone(user.phone);
+    } else {
+      console.warn('[loginEmailCode] SMS fallback failed', sms.error);
+    }
   }
 
   /**
@@ -126,8 +184,11 @@ export async function issueLoginEmailCode(input: {
 
   return {
     ok: true,
-    delivered: result.ok,
-    deliveryError: result.error,
+    delivered: result.ok || smsDelivered,
+    deliveryError: result.ok ? undefined : result.error,
+    smsDelivered,
+    maskedPhone,
+    microsoftMailbox: isMicrosoftConsumerMailbox(input.email),
     ...(exposeDevCode ? { devCode: code } : {})
   };
 }

@@ -2515,7 +2515,10 @@ export const en = {
     emailCodeDescGeneric: "We sent a 6-digit code to your email.",
     emailCodeResend: "Send the code again",
     emailCodeResendIn: "You can request another code in {seconds}s",
-    emailCodeSendFailed: "We could not send the code. Try again in a moment."
+    emailCodeSendFailed: "We could not send the code. Try again in a moment.",
+    emailCodeSmsAlso: "We also sent the same code by SMS to {phone}.",
+    emailCodeHotmailHint:
+      "Using Hotmail/Outlook? Check Junk/Spam — Microsoft often files new senders there. Mark it as Not junk and add the sender to Safe senders."
   },
   authSplash: {
     tagline: 'RWA Tokenization'

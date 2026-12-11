@@ -26,7 +26,7 @@ async function sendViaResend(
   if (!apiKey) return false;
 
   const from =
-    process.env.CONTACT_FROM_EMAIL?.trim() || 'Sanova Global <no-reply@sanovacapital.com>';
+    process.env.CONTACT_FROM_EMAIL?.trim() || 'Sanova Global <info@sanovacapital.com>';
 
   const subject = options.subject ?? `[Sanova Contacto] ${name}`;
   const replyTo = options.replyTo ?? email;
