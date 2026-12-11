@@ -11,9 +11,8 @@ export function emailFromAddress(): string {
   return (
     process.env.ONBOARDING_FROM_EMAIL?.trim() ||
     process.env.CONTACT_FROM_EMAIL?.trim() ||
-    // Root domain: Resend verified since May and carries the longer reputation
-    // history. Prefer acceso@ over no-reply@ (Hotmail junk signal).
-    'Sanova Global <acceso@sanovacapital.com>'
+    // OTP subdomain in us-east-1 (Forge). Prefer acceso@ over no-reply@.
+    'Sanova Global <acceso@otp.sanovacapital.com>'
   );
 }
 
@@ -43,7 +42,7 @@ export function emailContactAddress(): string {
     return configured;
   }
   const domain = emailSenderDomain();
-  return domain ? `acceso@${domain}` : 'acceso@sanovacapital.com';
+  return domain ? `acceso@${domain}` : 'acceso@otp.sanovacapital.com';
 }
 
 /**
