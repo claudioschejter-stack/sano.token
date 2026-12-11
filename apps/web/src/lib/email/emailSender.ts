@@ -11,9 +11,10 @@ export function emailFromAddress(): string {
   return (
     process.env.ONBOARDING_FROM_EMAIL?.trim() ||
     process.env.CONTACT_FROM_EMAIL?.trim() ||
-    // Prefer a mailbox name people reply to in spirit. `no-reply@` is a
-    // consistent junk signal on Hotmail/Outlook even when DKIM/SPF pass.
-    'Sanova Global <acceso@sanovacapital.com>'
+    // Send auth mail from the dedicated transactional subdomain so Outlook
+    // reputation stays separate from the root marketing/inbound domain.
+    // `no-reply@` on the root was a consistent Hotmail junk signal.
+    'Sanova Global <acceso@mail.sanovacapital.com>'
   );
 }
 
