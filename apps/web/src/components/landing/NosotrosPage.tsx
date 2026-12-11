@@ -21,8 +21,7 @@ const TEAM: TeamMember[] = [
     name: 'Claudio Schejter',
     role: 'Founder & CEO',
     bio: 'Emprendedor serial con más de 20 años en finanzas, real estate y tecnología. Lidera la estrategia de tokenización de activos reales de Vaca Muerta en el mercado global. Impulsa la visión de democratizar el acceso a inversiones institucionales argentinas.',
-    linkedin: getLinkedInUrl(),
-    avatar: '/team/claudio-schejter.jpg'
+    linkedin: getLinkedInUrl()
   }
 ];
 
