@@ -1,7 +1,7 @@
 import { createHash, randomInt } from 'crypto';
 import { prisma } from '@sanova/database';
 import { sendTransactionalEmail } from '../email/sendTransactionalEmail';
-import { renderEmailShell } from '../email/emailTemplate';
+import { emailFooterText, renderEmailShell } from '../email/emailTemplate';
 import { getEmailMessages } from '../email/emailMessages';
 import { isSmsConfigured, sendSmsMessage } from '../twilio/sendSmsMessage';
 
@@ -127,22 +127,27 @@ export async function issueLoginEmailCode(input: {
    * also the exact shape Microsoft's junk filter scores as bulk OTP abuse. The
    * code stays in the body only; the subject names the brand and the purpose.
    */
+  const bodyText = [
+    m.common.brand,
+    '',
+    `${copy.label} ${code}`,
+    '',
+    copy.expiry,
+    copy.ignore,
+    '',
+    m.common.teamSignature,
+    '',
+    emailFooterText({ omitLinks: true })
+  ].join('\n');
+
   const result = await sendTransactionalEmail({
     category: 'auth',
     to: input.email,
     subject: copy.subject,
-    text: [
-      m.common.brand,
-      '',
-      `${copy.label} ${code}`,
-      '',
-      copy.expiry,
-      copy.ignore,
-      '',
-      m.common.teamSignature
-    ].join('\n'),
+    text: bodyText,
     html: renderEmailShell({
       locale: user?.preferredLocale,
+      omitLinks: true,
       bodyHtml: `
         <p style="margin:0 0 12px;font-size:16px;font-weight:600">${m.common.brand}</p>
         <p>${copy.label}</p>

@@ -25,16 +25,16 @@ describe('el correo habla de un solo dominio', () => {
     // just a six digit number.
     delete process.env.EMAIL_CONTACT_ADDRESS;
     delete process.env.CONTACT_FROM_EMAIL;
-    process.env.ONBOARDING_FROM_EMAIL = 'Sanova Global <no-reply@sanovacapital.com>';
+    process.env.ONBOARDING_FROM_EMAIL = 'Sanova Global <acceso@sanovacapital.com>';
 
-    expect(emailContactAddress()).toBe('info@sanovacapital.com');
+    expect(emailContactAddress()).toBe('acceso@sanovacapital.com');
   });
 
   it('sigue al remitente si cambia de dominio, en vez de quedar fijo', () => {
     delete process.env.EMAIL_CONTACT_ADDRESS;
-    process.env.ONBOARDING_FROM_EMAIL = 'Sanova <no-reply@mail.sanovacapital.com>';
+    process.env.ONBOARDING_FROM_EMAIL = 'Sanova <acceso@mail.sanovacapital.com>';
 
-    expect(emailContactAddress()).toBe('info@mail.sanovacapital.com');
+    expect(emailContactAddress()).toBe('acceso@mail.sanovacapital.com');
   });
 
   it('una dirección explícita gana sobre la derivada', () => {

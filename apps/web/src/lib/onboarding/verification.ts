@@ -1,7 +1,7 @@
 import { createHash, randomInt } from 'crypto';
 import { prisma, VerificationChannel } from '@sanova/database';
 import { sendTransactionalEmail } from '../email/sendTransactionalEmail';
-import { renderEmailShell } from '../email/emailTemplate';
+import { emailFooterText, renderEmailShell } from '../email/emailTemplate';
 import { getEmailMessages } from '../email/emailMessages';
 import { normalizePhoneE164 } from '../auth/contactValidation';
 import { checkTwilioVerifyCode, sendTwilioVerifyCode, twilioVerifyConfigured } from '../twilio/twilioVerify';
@@ -96,6 +96,7 @@ export async function issueVerificationCode(
   const m = getEmailMessages(user?.preferredLocale);
 
   const result = await sendTransactionalEmail({
+    category: 'auth',
     to: target,
     subject: m.verificationCode.subject,
     text: [
@@ -104,10 +105,13 @@ export async function issueVerificationCode(
       m.verificationCode.expiry,
       m.verificationCode.ignore,
       '',
-      m.common.brand
+      m.common.brand,
+      '',
+      emailFooterText({ omitLinks: true })
     ].join('\n'),
     html: renderEmailShell({
       locale: user?.preferredLocale,
+      omitLinks: true,
       bodyHtml: `
         <p>${m.verificationCode.label}</p>
         <p style="font-size:28px;font-weight:700;letter-spacing:4px;margin:16px 0">${code}</p>

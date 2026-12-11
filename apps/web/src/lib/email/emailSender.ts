@@ -11,10 +11,9 @@ export function emailFromAddress(): string {
   return (
     process.env.ONBOARDING_FROM_EMAIL?.trim() ||
     process.env.CONTACT_FROM_EMAIL?.trim() ||
-    // Send auth mail from the dedicated transactional subdomain so Outlook
-    // reputation stays separate from the root marketing/inbound domain.
-    // `no-reply@` on the root was a consistent Hotmail junk signal.
-    'Sanova Global <acceso@mail.sanovacapital.com>'
+    // Root domain: Resend verified since May and carries the longer reputation
+    // history. Prefer acceso@ over no-reply@ (Hotmail junk signal).
+    'Sanova Global <acceso@sanovacapital.com>'
   );
 }
 
@@ -44,5 +43,20 @@ export function emailContactAddress(): string {
     return configured;
   }
   const domain = emailSenderDomain();
-  return domain ? `info@${domain}` : 'info@sanovacapital.com';
+  return domain ? `acceso@${domain}` : 'acceso@sanovacapital.com';
+}
+
+/**
+ * Reply-To aligned with the From domain (never a cross-domain or no-reply box).
+ */
+export function emailReplyToAddress(from = emailFromAddress()): string {
+  const configured = process.env.EMAIL_REPLY_TO?.trim() || process.env.EMAIL_CONTACT_ADDRESS?.trim();
+  if (configured && !/no[_-]?reply@/i.test(configured)) {
+    const fromDomain = emailSenderDomain(from);
+    const replyDomain = emailSenderDomain(configured);
+    if (!fromDomain || !replyDomain || replyDomain === fromDomain) {
+      return configured;
+    }
+  }
+  return bareEmailAddress(from);
 }

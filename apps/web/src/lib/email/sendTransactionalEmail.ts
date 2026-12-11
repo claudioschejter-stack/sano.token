@@ -1,4 +1,4 @@
-import { emailContactAddress, emailFromAddress } from './emailSender';
+import { emailFromAddress, emailReplyToAddress } from './emailSender';
 
 function escapeHtml(value: string): string {
   return value
@@ -33,54 +33,44 @@ export async function sendTransactionalEmail(input: TransactionalEmailInput): Pr
 
   const from = emailFromAddress();
   /**
-   * Reply to an address someone reads, not to `no-reply`.
-   *
-   * A reply address that bounces is a small negative on its own, and it also
-   * throws away the one channel an investor reaches for when the code does not
-   * arrive — which is exactly the situation this is meant to survive.
-   *
-   * Never reuse the From address when it is a no-reply mailbox: recent sends
-   * showed Reply-To equal to no-reply@, which Hotmail treats as a junk signal.
+   * Reply-To stays on the same domain as From. Cross-domain replies (e.g. From
+   * mail.sanovacapital.com / Reply-To info@sanovacapital.com) look forged to
+   * Hotmail; aligning both to acceso@sanovacapital.com keeps one reputation.
    */
-  const configuredReply = process.env.CONTACT_FROM_EMAIL?.trim() || emailContactAddress();
-  const replyTo = /no[_-]?reply@/i.test(configuredReply) ? emailContactAddress() : configuredReply;
+  const replyTo = emailReplyToAddress(from);
 
   try {
+    const payload: Record<string, unknown> = {
+      from,
+      to: [input.to],
+      reply_to: replyTo,
+      subject: input.subject,
+      text: input.text,
+      html: input.html.includes('<') ? input.html : `<p>${escapeHtml(input.html)}</p>`,
+      tags: [
+        { name: 'category', value: input.category ?? 'notification' },
+        { name: 'app', value: 'sanova' }
+      ]
+    };
+
+    /**
+     * Auth OTPs: no Auto-Submitted. It is optional for verification mail and
+     * some strict filters (Hotmail) treat it as bulk/machine-generated weight.
+     * Keep X-Entity-Ref-ID only so Gmail does not thread successive codes.
+     *
+     * Also omit List-Unsubscribe (bulk marker) and X-Priority (spammy).
+     */
+    if (input.category === 'auth') {
+      payload.headers = { 'X-Entity-Ref-ID': `sanova-auth-${Date.now()}` };
+    }
+
     const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${apiKey}`,
         'Content-Type': 'application/json'
       },
-      body: JSON.stringify({
-        from,
-        to: [input.to],
-        reply_to: replyTo,
-        subject: input.subject,
-        text: input.text,
-        html: input.html.includes('<') ? input.html : `<p>${escapeHtml(input.html)}</p>`,
-        tags: [
-          { name: 'category', value: input.category ?? 'notification' },
-          { name: 'app', value: 'sanova' }
-        ],
-        /**
-         * `Auto-Submitted` says this was generated in response to something the
-         * recipient just did, which is what separates a login code from a
-         * newsletter.
-         *
-         * Two headers are deliberately absent. `List-Unsubscribe` marks bulk mail,
-         * and nobody unsubscribes from their own login code. `X-Priority: 1` is
-         * worse than useless: legitimate senders rarely set it and spammers
-         * routinely do, so it costs reputation instead of buying urgency.
-         */
-        headers:
-          input.category === 'auth'
-            ? {
-                'Auto-Submitted': 'auto-generated',
-                'X-Entity-Ref-ID': `sanova-auth-${Date.now()}`
-              }
-            : { 'Auto-Submitted': 'auto-generated' }
-      })
+      body: JSON.stringify(payload)
     });
 
     if (!response.ok) {
