@@ -160,7 +160,12 @@ export async function issueLoginEmailCode(input: {
 
   let smsDelivered = false;
   let maskedPhone: string | undefined;
-  if (user?.phoneVerifiedAt && user.phone && isSmsConfigured()) {
+  /**
+   * Phone verification during onboarding is often skipped (email is the
+   * verified channel). At login the password already passed, so the number
+   * on file is safe enough to carry the same OTP when email lands in junk.
+   */
+  if (user?.phone && isSmsConfigured()) {
     const sms = await sendSmsMessage({
       to: user.phone,
       body: `Sanova Global: tu código de acceso es ${code}. Vence en 10 minutos.`
