@@ -38,8 +38,12 @@ export async function sendTransactionalEmail(input: TransactionalEmailInput): Pr
    * A reply address that bounces is a small negative on its own, and it also
    * throws away the one channel an investor reaches for when the code does not
    * arrive — which is exactly the situation this is meant to survive.
+   *
+   * Never reuse the From address when it is a no-reply mailbox: recent sends
+   * showed Reply-To equal to no-reply@, which Hotmail treats as a junk signal.
    */
-  const replyTo = process.env.CONTACT_FROM_EMAIL?.trim() || emailContactAddress();
+  const configuredReply = process.env.CONTACT_FROM_EMAIL?.trim() || emailContactAddress();
+  const replyTo = /no[_-]?reply@/i.test(configuredReply) ? emailContactAddress() : configuredReply;
 
   try {
     const response = await fetch('https://api.resend.com/emails', {
@@ -55,6 +59,10 @@ export async function sendTransactionalEmail(input: TransactionalEmailInput): Pr
         subject: input.subject,
         text: input.text,
         html: input.html.includes('<') ? input.html : `<p>${escapeHtml(input.html)}</p>`,
+        tags: [
+          { name: 'category', value: input.category ?? 'notification' },
+          { name: 'app', value: 'sanova' }
+        ],
         /**
          * `Auto-Submitted` says this was generated in response to something the
          * recipient just did, which is what separates a login code from a
@@ -65,7 +73,13 @@ export async function sendTransactionalEmail(input: TransactionalEmailInput): Pr
          * worse than useless: legitimate senders rarely set it and spammers
          * routinely do, so it costs reputation instead of buying urgency.
          */
-        headers: { 'Auto-Submitted': 'auto-generated' }
+        headers:
+          input.category === 'auth'
+            ? {
+                'Auto-Submitted': 'auto-generated',
+                'X-Entity-Ref-ID': `sanova-auth-${Date.now()}`
+              }
+            : { 'Auto-Submitted': 'auto-generated' }
       })
     });
 
