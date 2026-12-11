@@ -11,7 +11,9 @@ export function emailFromAddress(): string {
   return (
     process.env.ONBOARDING_FROM_EMAIL?.trim() ||
     process.env.CONTACT_FROM_EMAIL?.trim() ||
-    'Sanova Global <no-reply@sanovacapital.com>'
+    // Prefer a mailbox name people reply to in spirit. `no-reply@` is a
+    // consistent junk signal on Hotmail/Outlook even when DKIM/SPF pass.
+    'Sanova Global <acceso@sanovacapital.com>'
   );
 }
 

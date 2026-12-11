@@ -89,26 +89,35 @@ export async function issueLoginEmailCode(input: {
   const copy = m.verificationCode;
 
   /**
-   * The code goes in the subject, first.
+   * Keep the subject free of the six-digit code.
    *
-   * It shows in the notification and the inbox list, so most logins never need
-   * the message opened — and when the message does land in spam, a subject that
-   * starts with the code is findable by searching for it. It also removes the
-   * reason to put a link in a login email, which is the pattern phishing filters
-   * are built to distrust.
+   * Putting the OTP first (`348765 · …`) is findable in spam search, but it is
+   * also the exact shape Microsoft's junk filter scores as bulk OTP abuse. The
+   * code stays in the body only; the subject names the brand and the purpose.
    */
   const result = await sendTransactionalEmail({
     category: 'auth',
     to: input.email,
-    subject: `${code} · ${copy.subject}`,
-    text: [`${copy.label} ${code}`, '', copy.expiry, copy.ignore, '', m.common.brand].join('\n'),
+    subject: copy.subject,
+    text: [
+      m.common.brand,
+      '',
+      `${copy.label} ${code}`,
+      '',
+      copy.expiry,
+      copy.ignore,
+      '',
+      m.common.teamSignature
+    ].join('\n'),
     html: renderEmailShell({
       locale: user?.preferredLocale,
       bodyHtml: `
+        <p style="margin:0 0 12px;font-size:16px;font-weight:600">${m.common.brand}</p>
         <p>${copy.label}</p>
-        <p style="font-size:28px;font-weight:700;letter-spacing:4px;margin:16px 0">${code}</p>
+        <p style="font-size:28px;font-weight:700;letter-spacing:4px;margin:16px 0;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">${code}</p>
         <p>${copy.expiry}</p>
         <p style="color:#475569;font-size:14px">${copy.ignore}</p>
+        <p style="color:#64748b;font-size:13px;margin:20px 0 0">${m.common.teamSignature}</p>
       `
     })
   });
