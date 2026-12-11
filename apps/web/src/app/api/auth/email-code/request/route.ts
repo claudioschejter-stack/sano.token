@@ -62,6 +62,9 @@ export async function POST(request: Request) {
     ok: true,
     delivered: issued.delivered,
     maskedEmail: maskEmail(user.email),
+    smsDelivered: issued.smsDelivered === true,
+    maskedPhone: issued.maskedPhone,
+    microsoftMailbox: issued.microsoftMailbox === true,
     ...(issued.devCode ? { devCode: issued.devCode } : {})
   });
 }

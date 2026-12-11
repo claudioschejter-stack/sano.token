@@ -3,6 +3,7 @@ import { prisma } from '@sanova/database';
 import { sendTransactionalEmail } from '../email/sendTransactionalEmail';
 import { renderEmailShell } from '../email/emailTemplate';
 import { getEmailMessages } from '../email/emailMessages';
+import { isSmsConfigured, sendSmsMessage } from '../twilio/sendSmsMessage';
 
 /**
  * Second factor at login: a six digit code sent to the account's own email.
@@ -12,6 +13,10 @@ import { getEmailMessages } from '../email/emailMessages';
  * with it — locked the account for good with no way for support to help. An
  * emailed code has the inbox as its recovery path, which the account owner
  * already controls by definition.
+ *
+ * When the inbox is Hotmail/Outlook, Microsoft often files low-volume domain
+ * mail as junk even with perfect SPF/DKIM/DMARC. If the account has a verified
+ * phone, the same code also goes out by SMS so login is not blocked by junk.
  */
 
 const CODE_TTL_MS = 10 * 60 * 1000;
@@ -27,8 +32,35 @@ function generateCode(): string {
   return String(randomInt(100000, 999999));
 }
 
+/** Consumer Microsoft mailboxes that routinely bury cold transactional OTP mail. */
+export function isMicrosoftConsumerMailbox(email: string): boolean {
+  const domain = email.split('@')[1]?.toLowerCase() ?? '';
+  return (
+    domain === 'hotmail.com' ||
+    domain === 'outlook.com' ||
+    domain === 'live.com' ||
+    domain === 'msn.com' ||
+    domain === 'outlook.es' ||
+    domain === 'hotmail.es'
+  );
+}
+
+function maskPhone(phone: string): string {
+  const digits = phone.replace(/\D/g, '');
+  if (digits.length < 4) return '•••';
+  return `•••${digits.slice(-4)}`;
+}
+
 export type IssueLoginCodeResult =
-  | { ok: true; delivered: boolean; deliveryError?: string; devCode?: string }
+  | {
+      ok: true;
+      delivered: boolean;
+      deliveryError?: string;
+      smsDelivered?: boolean;
+      maskedPhone?: string;
+      microsoftMailbox?: boolean;
+      devCode?: string;
+    }
   | { ok: false; code: 'RATE_LIMIT'; retryAfterSeconds: number };
 
 /**
@@ -77,7 +109,7 @@ export async function issueLoginEmailCode(input: {
 
   const user = await prisma.user.findUnique({
     where: { id: input.userId },
-    select: { preferredLocale: true }
+    select: { preferredLocale: true, phone: true, phoneVerifiedAt: true }
   });
   const m = getEmailMessages(user?.preferredLocale);
 
@@ -126,6 +158,21 @@ export async function issueLoginEmailCode(input: {
     console.warn('[loginEmailCode] no se pudo enviar el código', result.error);
   }
 
+  let smsDelivered = false;
+  let maskedPhone: string | undefined;
+  if (user?.phoneVerifiedAt && user.phone && isSmsConfigured()) {
+    const sms = await sendSmsMessage({
+      to: user.phone,
+      body: `Sanova Global: tu código de acceso es ${code}. Vence en 10 minutos.`
+    });
+    smsDelivered = sms.ok;
+    if (sms.ok) {
+      maskedPhone = maskPhone(user.phone);
+    } else {
+      console.warn('[loginEmailCode] SMS fallback failed', sms.error);
+    }
+  }
+
   /**
    * Outside production the code comes back in the response so local logins do
    * not depend on a mail provider being configured.
@@ -135,8 +182,11 @@ export async function issueLoginEmailCode(input: {
 
   return {
     ok: true,
-    delivered: result.ok,
-    deliveryError: result.error,
+    delivered: result.ok || smsDelivered,
+    deliveryError: result.ok ? undefined : result.error,
+    smsDelivered,
+    maskedPhone,
+    microsoftMailbox: isMicrosoftConsumerMailbox(input.email),
     ...(exposeDevCode ? { devCode: code } : {})
   };
 }
