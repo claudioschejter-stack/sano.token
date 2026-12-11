@@ -1,7 +1,7 @@
 import { createHash, randomInt } from 'crypto';
 import { prisma } from '@sanova/database';
 import { sendTransactionalEmail } from '../email/sendTransactionalEmail';
-import { emailFooterText, renderEmailShell } from '../email/emailTemplate';
+import { authOtpFooterLines, renderAuthOtpEmail } from '../email/authOtpEmail';
 import { getEmailMessages } from '../email/emailMessages';
 import { isSmsConfigured, sendSmsMessage } from '../twilio/sendSmsMessage';
 
@@ -127,36 +127,28 @@ export async function issueLoginEmailCode(input: {
    * also the exact shape Microsoft's junk filter scores as bulk OTP abuse. The
    * code stays in the body only; the subject names the brand and the purpose.
    */
-  const bodyText = [
-    m.common.brand,
-    '',
-    `${copy.label} ${code}`,
-    '',
-    copy.expiry,
-    copy.ignore,
-    '',
-    m.common.teamSignature,
-    '',
-    emailFooterText({ omitLinks: true })
-  ].join('\n');
+  const otp = renderAuthOtpEmail({
+    locale: user?.preferredLocale,
+    lines: [
+      m.common.brand,
+      '',
+      `${copy.label} ${code}`,
+      '',
+      copy.expiry,
+      copy.ignore,
+      '',
+      m.common.teamSignature,
+      '',
+      ...authOtpFooterLines()
+    ]
+  });
 
   const result = await sendTransactionalEmail({
     category: 'auth',
     to: input.email,
     subject: copy.subject,
-    text: bodyText,
-    html: renderEmailShell({
-      locale: user?.preferredLocale,
-      omitLinks: true,
-      bodyHtml: `
-        <p style="margin:0 0 12px;font-size:16px;font-weight:600">${m.common.brand}</p>
-        <p>${copy.label}</p>
-        <p style="font-size:28px;font-weight:700;letter-spacing:4px;margin:16px 0;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">${code}</p>
-        <p>${copy.expiry}</p>
-        <p style="color:#475569;font-size:14px">${copy.ignore}</p>
-        <p style="color:#64748b;font-size:13px;margin:20px 0 0">${m.common.teamSignature}</p>
-      `
-    })
+    text: otp.text,
+    html: otp.html
   });
 
   if (!result.ok) {

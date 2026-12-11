@@ -1,7 +1,7 @@
 import { createHash, randomInt } from 'crypto';
 import { prisma, VerificationChannel } from '@sanova/database';
 import { sendTransactionalEmail } from '../email/sendTransactionalEmail';
-import { emailFooterText, renderEmailShell } from '../email/emailTemplate';
+import { authOtpFooterLines, renderAuthOtpEmail } from '../email/authOtpEmail';
 import { getEmailMessages } from '../email/emailMessages';
 import { normalizePhoneE164 } from '../auth/contactValidation';
 import { checkTwilioVerifyCode, sendTwilioVerifyCode, twilioVerifyConfigured } from '../twilio/twilioVerify';
@@ -95,11 +95,9 @@ export async function issueVerificationCode(
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { preferredLocale: true } });
   const m = getEmailMessages(user?.preferredLocale);
 
-  const result = await sendTransactionalEmail({
-    category: 'auth',
-    to: target,
-    subject: m.verificationCode.subject,
-    text: [
+  const otp = renderAuthOtpEmail({
+    locale: user?.preferredLocale,
+    lines: [
       `${m.verificationCode.label} ${code}`,
       '',
       m.verificationCode.expiry,
@@ -107,18 +105,16 @@ export async function issueVerificationCode(
       '',
       m.common.brand,
       '',
-      emailFooterText({ omitLinks: true })
-    ].join('\n'),
-    html: renderEmailShell({
-      locale: user?.preferredLocale,
-      omitLinks: true,
-      bodyHtml: `
-        <p>${m.verificationCode.label}</p>
-        <p style="font-size:28px;font-weight:700;letter-spacing:4px;margin:16px 0">${code}</p>
-        <p>${m.verificationCode.expiry}</p>
-        <p style="color:#475569;font-size:14px">${m.verificationCode.ignore}</p>
-      `
-    })
+      ...authOtpFooterLines()
+    ]
+  });
+
+  const result = await sendTransactionalEmail({
+    category: 'auth',
+    to: target,
+    subject: m.verificationCode.subject,
+    text: otp.text,
+    html: otp.html
   });
 
   if (!result.ok) {

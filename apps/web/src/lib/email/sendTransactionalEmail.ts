@@ -33,9 +33,8 @@ export async function sendTransactionalEmail(input: TransactionalEmailInput): Pr
 
   const from = emailFromAddress();
   /**
-   * Reply-To stays on the same domain as From. Cross-domain replies (e.g. From
-   * mail.sanovacapital.com / Reply-To info@sanovacapital.com) look forged to
-   * Hotmail; aligning both to acceso@sanovacapital.com keeps one reputation.
+   * Reply-To stays on the same domain as From. Cross-domain replies look forged
+   * to Hotmail; aligning both to acceso@sanovacapital.com keeps one reputation.
    */
   const replyTo = emailReplyToAddress(from);
 

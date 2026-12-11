@@ -32,9 +32,9 @@ describe('el correo habla de un solo dominio', () => {
 
   it('sigue al remitente si cambia de dominio, en vez de quedar fijo', () => {
     delete process.env.EMAIL_CONTACT_ADDRESS;
-    process.env.ONBOARDING_FROM_EMAIL = 'Sanova <acceso@mail.sanovacapital.com>';
+    process.env.ONBOARDING_FROM_EMAIL = 'Sanova <acceso@notify.sanovacapital.com>';
 
-    expect(emailContactAddress()).toBe('acceso@mail.sanovacapital.com');
+    expect(emailContactAddress()).toBe('acceso@notify.sanovacapital.com');
   });
 
   it('una dirección explícita gana sobre la derivada', () => {
