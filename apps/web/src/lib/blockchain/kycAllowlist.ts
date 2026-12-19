@@ -97,6 +97,37 @@ export async function setInvestorKycAllowlist(input: {
       approved: input.approved
     }).catch(() => null);
 
+    /**
+     * Past the setup window, `setKyc` needs a prior `scheduleAdminAction`.
+     * Cron/`autoAllowlist` used to fail forever with NOT_SCHEDULED because nobody
+     * started the clock. Schedule here (Safe owner / module) and return so the
+     * next cron pass can apply once `readyAt` elapses.
+     */
+    if (timelock && !timelock.ready && !timelock.readyAt && !timelock.inSetupWindow) {
+      const { scheduleTokenKyc } = await import('./scheduleTokenKyc');
+      const scheduled = await scheduleTokenKyc({
+        provider,
+        tokenAddress: input.tokenAddress,
+        investorAddress: input.walletAddress,
+        approved: input.approved
+      });
+      if (scheduled.ok === true) {
+        return {
+          chainId,
+          txHash: scheduled.txHash,
+          walletAddress: input.walletAddress,
+          approved: input.approved,
+          via: 'timelock_scheduled' as const,
+          readyAt: scheduled.readyAt
+        };
+      }
+      throw new Error(
+        `KYC_TIMELOCK_SCHEDULE_FAILED: ${scheduled.code}${
+          scheduled.detail ? ` (${scheduled.detail})` : ''
+        }`
+      );
+    }
+
     if (timelock && !timelock.ready) {
       throw new Error(
         timelock.readyAt

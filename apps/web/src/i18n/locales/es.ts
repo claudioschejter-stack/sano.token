@@ -3194,6 +3194,7 @@ export const es = {
     walletAria: 'Mi wallet',
     notificationsAria: 'Notificaciones',
     sectionTabsAria: 'Secciones de la plataforma',
+    guestName: 'INVITADO',
     greeting: 'Hola, {name}',
     whatsappAria: 'Contactar por WhatsApp',
     cartFabAria: 'Abrir carrito e invertir',

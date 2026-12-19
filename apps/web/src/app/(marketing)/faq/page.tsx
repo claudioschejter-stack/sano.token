@@ -97,11 +97,11 @@ function FaqJsonLd() {
   );
 }
 
-export default function FaqPageRoute() {
+export default async function FaqPageRoute() {
   return (
     <>
       <FaqJsonLd />
-      <FaqPage />
+      {await FaqPage()}
     </>
   );
 }

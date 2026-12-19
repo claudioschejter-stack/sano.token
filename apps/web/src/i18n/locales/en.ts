@@ -3149,6 +3149,7 @@ export const en = {
     walletAria: "My wallet",
     notificationsAria: "Notifications",
     sectionTabsAria: "Platform sections",
+    guestName: "GUEST",
     greeting: "Hi, {name}",
     whatsappAria: "Contact via WhatsApp",
     cartFabAria: "Open cart and invest",
