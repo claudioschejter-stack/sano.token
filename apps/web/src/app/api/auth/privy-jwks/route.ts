@@ -23,7 +23,7 @@ const JWKS = {
   keys: [
     {
       kty: 'RSA',
-      n: 'quEgdW4-WiT1dhqVHUI_g0UzqewEf4Fo4Lbfvq9eg-vvZ_B06tKBjIRymbFTuixRdT84EgRzDFm6qtl-dw1-d1sBAhilYyrq0T1xTVCRAl2P82R8-3IDlQsCeTmpQKiopLkjPoP2_T2M5LtlSY2CdkYJk9PPbLQbJB5wC1IjWisQMVusWS0lgyZO01L6elkyOfh07ViKpSa5RGJ4fs2wwjFCn3PklljhYAfp1pnsjggwh-W6X4ovPIv_GRaA2HXFOmOCQjR3Ug8yQ1bmpT86Oy0IbM2BD93QIysn0iKCiZHzDlTJovmB1hqb3BMP6_f0SQ9uuoqIFB-UdIV0tnxgMw',
+      n: 'r19oNULi627bPXzFl5oVEL-3ng5OlUTsU5NHBl9KvauHe8jzOtH7NvzCWB0JVgKpVTA5_LZxg-n_gYBXSw4I9mp21CMMwX9UWKXLgq0KnbnSY_pgxhXjsYcSAAQV59HyIvdcBlzEkFL8V4w8OrkbTPKuqtYtBgrNlv-rZkopL3UNcuqWBq2IW8f6kYaQnvOLbjBV9J49TNTU9yTifmI_G9D0edWNFgR9qjOk3-W7m0eeT7_YfxLSf8r2XMpoHwcaDKVZxPAayEeXLwtoChiO5uaXN4p9qHDs7ryPFQ9sd1sEsZrSVLJXB6tWPyfU_WtNhEkFMDXQ4dZzmfpnfEDuCQ',
       e: 'AQAB',
       kid: PRIVY_CUSTOM_AUTH_JWT_KID,
       use: 'sig',

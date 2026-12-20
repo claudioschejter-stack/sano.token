@@ -36,7 +36,7 @@ Client must **not** create a second wallet (`createOnLogin: 'off'`).
 | `PRIVY_AUTHORIZATION_KEY_QUORUM_ID` | Key quorum id from the same screen |
 | `NEXT_PUBLIC_PRIVY_AUTHORIZATION_KEY_QUORUM_ID` | Same quorum id (client `addSigners` bootstrap) |
 | `NEXT_PUBLIC_PRIVY_CUSTOM_AUTH=true` | Silent NextAuth → Privy sync |
-| `PRIVY_JWT_PRIVATE_KEY` | PKCS8 PEM that matches JWKS kid `sanova-rwa-v2` (store `\n` as literal `\n` in Vercel) |
+| `PRIVY_JWT_PRIVATE_KEY` | PKCS8 PEM that matches JWKS kid `sanova-rwa-v3` (store `\n` as literal `\n` in Vercel) |
 | `PRIVY_JWT_ISSUER` | Optional; default `https://www.sanovacapital.com` (must match Dashboard if issuer is set there) |
 | `NEXT_PUBLIC_PRIVY_APP_ID` | Privy app (also used as JWT `aud`) |
 
