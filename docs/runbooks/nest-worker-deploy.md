@@ -86,7 +86,7 @@ curl -sS https://sanovaapi-production.up.railway.app/api/v1/health/live
 | Síntoma | Causa |
 |---------|--------|
 | SSE corta / 502 en Vercel | EventSource pasó por rewrite Vercel; falta `NEXT_PUBLIC_API_URL` o redeploy web |
-| `429 rate limited` + `server: railway-hikari` | Rate limit de edge por IP (no es Nest). Reintentar desde otra red o redeploy |
+| `429 rate limited` + `server: railway-hikari` | Casi siempre **Under Attack Mode** en Settings → Edge (bloquea API/curl). Desactivar: `railway waf under-attack disable` (o Deactivate en el dashboard). Si ya está off, puede ser rate-limit por IP de edge: probar otra red |
 | Listener no indexa | `BLOCKCHAIN_LISTENER_ENABLED=false` o sin RPC |
 | Auth Nest falla | Usar `AUTH_ADMIN_EMAILS` + `AUTH_ADMIN_PASSWORD` (mismo que web) |
 | CORS en SSE | Falta origen del portal en `FRONTEND_ORIGINS` del worker |
