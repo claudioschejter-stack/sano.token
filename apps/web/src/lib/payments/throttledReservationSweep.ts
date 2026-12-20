@@ -27,6 +27,15 @@ export function runThrottledReservationSweep(now = Date.now()): void {
       }
     })
     .catch((error) => {
+      const code =
+        error && typeof error === 'object' && 'code' in error
+          ? String((error as { code?: unknown }).code ?? '')
+          : '';
+      // Transient pooler / paused-DB noise — do not treat as a product failure.
+      if (code === 'P1001' || code === 'P2024') {
+        console.warn('[reservationSweep] database unreachable, will retry later', code);
+        return;
+      }
       console.error('[reservationSweep] failed', error);
     })
     .finally(() => {

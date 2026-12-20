@@ -69,16 +69,34 @@ export async function autoAllowlistInvestorWallet(userId: string): Promise<void>
           approved: true
         });
 
-        // Sync the DB so the purchase gate (investorAllowlist) stays in step with the chain.
-        await upsertInvestorAllowlist({
-          userId,
-          projectId: project.id,
-          walletAddress,
-          approved: true,
-          txHash: result.txHash ?? null
-        });
+        /**
+         * Timelock schedule/pending means the chain is not approved yet — only
+         * sync the DB allowlist once KYC is actually on-chain, or the purchase
+         * gate would open before shares can be delivered.
+         */
+        const onChain =
+          result.via === 'already_set' ||
+          result.via === 'safe_module' ||
+          result.via === 'token_owner';
 
-        results.push({ project: project.title, success: true, txHash: result.txHash });
+        if (onChain) {
+          await upsertInvestorAllowlist({
+            userId,
+            projectId: project.id,
+            walletAddress,
+            approved: true,
+            txHash: result.txHash ?? null
+          });
+        } else {
+          const readyAt =
+            'readyAt' in result && typeof result.readyAt === 'number' ? result.readyAt : null;
+          console.info(
+            `[autoAllowlist] ${project.title}: ${result.via}` +
+              (readyAt ? ` (readyAt ${new Date(readyAt * 1000).toISOString()})` : '')
+          );
+        }
+
+        results.push({ project: project.title, success: true, txHash: result.txHash ?? undefined });
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         results.push({ project: project.title, success: false, error: message });

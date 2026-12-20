@@ -2,6 +2,11 @@ import { prisma } from '@sanova/database';
 import { ethers } from 'ethers';
 import { baseRpcUrls, getStablecoinNetwork } from '../payments/stablecoinNetworks';
 import { resolveTreasuryAddress } from '../blockchain/treasuryPolicy';
+import {
+  ethGetLogsChunkBlocks,
+  ethGetLogsMaxSpanBlocks,
+  preferWideEthGetLogsRpc
+} from '../blockchain/ethGetLogsChunk';
 import { recordTokenMovement } from './tokenMovementLedger';
 import { platformAddressRegistry, type PlatformAddress } from './platformAddressRegistry';
 import { resolveLedgerStartBlock } from './ledgerWatermark';
@@ -9,21 +14,29 @@ import { attributeMovement, classifyMovement, classifyShareMovement } from './cl
 import { readVaultShareDecimals } from '../blockchain/vaultShareUnits';
 
 const TRANSFER_TOPIC = ethers.id('Transfer(address,address,uint256)');
-const RPC_CHUNK = 9_500;
 const DEFAULT_LOOKBACK = 40_000;
-/** Ceiling on one run, so a long outage cannot produce an unbounded scan. */
-const MAX_SPAN_BLOCKS = 400_000;
+/** Soft deadline so the cron returns before Vercel's 300s hard kill. */
+const RUN_BUDGET_MS = 240_000;
 
 type OwnerLookup = {
   registry: Map<string, PlatformAddress>;
 };
 
-async function withProvider<T>(run: (provider: ethers.JsonRpcProvider) => Promise<T>): Promise<T> {
+async function withProvider<T>(
+  run: (provider: ethers.JsonRpcProvider, rpcUrl: string) => Promise<T>
+): Promise<T> {
   let lastError: unknown = null;
-  for (const url of baseRpcUrls()) {
+  /**
+   * Prefer a wide-window RPC first (public Base), then fall back through the
+   * normal list. Alchemy Free cannot clear ledger gaps with 10-block logs.
+   */
+  const urls = [preferWideEthGetLogsRpc(), ...baseRpcUrls()].filter(
+    (url, index, all) => all.indexOf(url) === index
+  );
+  for (const url of urls) {
     const provider = new ethers.JsonRpcProvider(url, 8453, { staticNetwork: true });
     try {
-      const result = await run(provider);
+      const result = await run(provider, url);
       provider.destroy();
       return result;
     } catch (error) {
@@ -47,7 +60,7 @@ async function indexTransfers(input: {
 }): Promise<number> {
   const contract = ethers.getAddress(input.contractAddress);
 
-  return withProvider(async (provider) => {
+  return withProvider(async (provider, rpcUrl) => {
     /**
      * When each movement happened, which a log does not carry.
      *
@@ -70,18 +83,27 @@ async function indexTransfers(input: {
       return at;
     };
 
+    const rpcChunk = ethGetLogsChunkBlocks(rpcUrl);
+    const maxSpan = ethGetLogsMaxSpanBlocks(rpcUrl);
     const latest = await provider.getBlockNumber();
     // Resume where the ledger left off, so a skipped run leaves no hole.
     const startBlock = await resolveLedgerStartBlock({
       contractAddress: contract,
       latestBlock: latest,
       fallbackLookback: input.lookbackBlocks,
-      maxSpan: MAX_SPAN_BLOCKS
+      maxSpan
     });
     let indexed = 0;
+    const deadline = Date.now() + RUN_BUDGET_MS;
 
-    for (let start = startBlock; start <= latest; start += RPC_CHUNK) {
-      const end = Math.min(start + RPC_CHUNK - 1, latest);
+    for (let start = startBlock; start <= latest; start += rpcChunk) {
+      if (Date.now() > deadline) {
+        console.warn(
+          `[indexTokenMovements] budget exhausted at block ${start}/${latest} for ${contract}`
+        );
+        break;
+      }
+      const end = Math.min(start + rpcChunk - 1, latest);
       const logs = await provider.getLogs({
         address: contract,
         topics: [TRANSFER_TOPIC],

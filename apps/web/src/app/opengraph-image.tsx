@@ -29,6 +29,7 @@ export default async function Image() {
             left: 0,
             right: 0,
             height: 4,
+            display: 'flex',
             background: 'linear-gradient(90deg, #4B9CE8 0%, #2563EB 50%, #4B9CE8 100%)',
           }}
         />
@@ -51,14 +52,15 @@ export default async function Image() {
             style={{
               width: 6,
               height: 6,
+              display: 'flex',
               borderRadius: '50%',
               background: '#4B9CE8',
             }}
           />
-          SANOVA GLOBAL · RWA INVESTMENT
+          <div style={{ display: 'flex' }}>SANOVA GLOBAL · RWA INVESTMENT</div>
         </div>
 
-        {/* Main headline */}
+        {/* Main headline — Satori requires display:flex on multi-child nodes */}
         <div
           style={{
             color: '#FFFFFF',
@@ -67,11 +69,12 @@ export default async function Image() {
             lineHeight: 1.1,
             marginBottom: 24,
             letterSpacing: -1,
+            display: 'flex',
+            flexDirection: 'column',
           }}
         >
-          Real Estate Tokenizado
-          <br />
-          en Vaca Muerta
+          <div style={{ display: 'flex' }}>Real Estate Tokenizado</div>
+          <div style={{ display: 'flex' }}>en Vaca Muerta</div>
         </div>
 
         {/* Subtitle */}
@@ -81,6 +84,7 @@ export default async function Image() {
             fontSize: 22,
             marginBottom: 44,
             lineHeight: 1.4,
+            display: 'flex',
           }}
         >
           Rendimientos en USDC · Hasta 12.8% APY · KYC Compliant · Base blockchain
@@ -106,6 +110,7 @@ export default async function Image() {
                   padding: '8px 18px',
                   fontSize: 15,
                   fontWeight: 500,
+                  display: 'flex',
                 }}
               >
                 {tag}
@@ -124,6 +129,7 @@ export default async function Image() {
             fontSize: 18,
             fontWeight: 500,
             letterSpacing: 1,
+            display: 'flex',
           }}
         >
           sanovacapital.com
@@ -137,6 +143,7 @@ export default async function Image() {
             top: -80,
             width: 400,
             height: 400,
+            display: 'flex',
             borderRadius: '50%',
             border: '1px solid rgba(75, 156, 232, 0.08)',
           }}
@@ -148,6 +155,7 @@ export default async function Image() {
             top: -40,
             width: 280,
             height: 280,
+            display: 'flex',
             borderRadius: '50%',
             border: '1px solid rgba(75, 156, 232, 0.12)',
           }}
