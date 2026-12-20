@@ -1,5 +1,6 @@
 import { prisma, Prisma } from '@sanova/database';
 import { ethers } from 'ethers';
+import { isAlchemyBaseRpc } from '../blockchain/baseRpc';
 import { getLinkedWalletForUser } from '../investor/linkedWalletPolicy';
 import { PENDING_INVESTOR_WALLET_PREFIX } from '../investor/provisionInvestorProfile';
 import { ensureSanovaReceiveWalletForUser } from '../investor/sanovaReceiveWallet';
@@ -13,6 +14,13 @@ const ERC20_TRANSFER_ABI = ['event Transfer(address indexed from,address indexed
 
 /** ~50 min lookback on Base (~2s blocks). */
 const PRIVY_INBOUND_LOOKBACK_BLOCKS = 1500;
+
+/**
+ * Alchemy Free caps `eth_getLogs` at a 10-block window. Chunking keeps the
+ * inbound watch working without PAYG; paid tiers still benefit from fewer
+ * round-trips via `alchemy_getAssetTransfers` when available.
+ */
+const PRIVY_INBOUND_LOG_CHUNK_BLOCKS = 10;
 
 export type PendingPrivyPurchase = {
   batchId: string;
@@ -40,6 +48,132 @@ export type PrivyInboundScanResult = {
 
 function providerTag() {
   return 'privy_inbound_watch';
+}
+
+type PrivyInboundCandidate = {
+  transactionHash: string;
+  value: bigint;
+  from: string | null;
+};
+
+/**
+ * Prefer Alchemy asset transfers (no Free-tier 10-block cap). Fall back to
+ * chunked `eth_getLogs` so Free Alchemy / public RPCs still see recent deposits.
+ */
+async function collectPrivyInboundCandidates(input: {
+  provider: ethers.JsonRpcProvider;
+  rpcUrl: string;
+  tokenAddress: string;
+  expectedTo: string;
+  fromBlock: number;
+  toBlock: number;
+}): Promise<PrivyInboundCandidate[]> {
+  const viaAlchemy = await collectPrivyInboundViaAlchemy(input).catch(() => null);
+  if (viaAlchemy) return viaAlchemy;
+  return collectPrivyInboundViaLogs(input);
+}
+
+async function collectPrivyInboundViaAlchemy(input: {
+  provider: ethers.JsonRpcProvider;
+  rpcUrl: string;
+  tokenAddress: string;
+  expectedTo: string;
+  fromBlock: number;
+  toBlock: number;
+}): Promise<PrivyInboundCandidate[] | null> {
+  if (!isAlchemyBaseRpc(input.rpcUrl)) return null;
+
+  const collected: PrivyInboundCandidate[] = [];
+  let pageKey: string | undefined;
+
+  for (let page = 0; page < 5; page += 1) {
+    let response: unknown;
+    try {
+      response = await input.provider.send('alchemy_getAssetTransfers', [
+        {
+          fromBlock: ethers.toQuantity(input.fromBlock),
+          toBlock: ethers.toQuantity(input.toBlock),
+          toAddress: input.expectedTo,
+          contractAddresses: [input.tokenAddress],
+          category: ['erc20'],
+          order: 'desc',
+          excludeZeroValue: true,
+          maxCount: ethers.toQuantity(1000),
+          ...(pageKey ? { pageKey } : {})
+        }
+      ]);
+    } catch {
+      return collected.length > 0 ? collected : null;
+    }
+
+    const payload = (response ?? {}) as { transfers?: unknown; pageKey?: unknown };
+    const transfers = Array.isArray(payload.transfers) ? payload.transfers : [];
+
+    for (const entry of transfers) {
+      if (!entry || typeof entry !== 'object') continue;
+      const row = entry as {
+        hash?: unknown;
+        from?: unknown;
+        rawContract?: { value?: unknown } | null;
+      };
+      const hash = row.hash;
+      const rawValue = row.rawContract?.value;
+      if (typeof hash !== 'string' || !hash.startsWith('0x')) continue;
+      if (typeof rawValue !== 'string' || !rawValue.startsWith('0x')) continue;
+      try {
+        collected.push({
+          transactionHash: hash,
+          value: BigInt(rawValue),
+          from: typeof row.from === 'string' ? row.from : null
+        });
+      } catch {
+        continue;
+      }
+    }
+
+    pageKey = typeof payload.pageKey === 'string' ? payload.pageKey : undefined;
+    if (!pageKey) break;
+  }
+
+  return collected;
+}
+
+async function collectPrivyInboundViaLogs(input: {
+  provider: ethers.JsonRpcProvider;
+  tokenAddress: string;
+  expectedTo: string;
+  fromBlock: number;
+  toBlock: number;
+}): Promise<PrivyInboundCandidate[]> {
+  const iface = new ethers.Interface(ERC20_TRANSFER_ABI);
+  const topics = [USDC_TRANSFER_TOPIC, null, ethers.zeroPadValue(input.expectedTo, 32)];
+  const collected: PrivyInboundCandidate[] = [];
+
+  let toBlock = input.toBlock;
+  while (toBlock >= input.fromBlock) {
+    const chunkFrom = Math.max(input.fromBlock, toBlock - PRIVY_INBOUND_LOG_CHUNK_BLOCKS + 1);
+    const logs = await input.provider.getLogs({
+      address: input.tokenAddress,
+      topics,
+      fromBlock: chunkFrom,
+      toBlock
+    });
+
+    for (const log of [...logs].reverse()) {
+      const parsed = iface.parseLog({ topics: log.topics as string[], data: log.data });
+      if (!parsed) continue;
+      collected.push({
+        transactionHash: log.transactionHash,
+        value: parsed.args.value as bigint,
+        from: ethers.getAddress(parsed.args.from as string)
+      });
+    }
+
+    if (chunkFrom === input.fromBlock) break;
+    toBlock = chunkFrom - 1;
+  }
+
+  return collected;
 }
 
 async function txHashAlreadyRecorded(txHash: string): Promise<boolean> {
@@ -314,53 +448,53 @@ export async function scanPrivyInboundForUser(userId: string): Promise<PrivyInbo
   if (network.rpcUrl && network.tokenAddress && network.kind === 'EVM') {
     try {
       const provider = new ethers.JsonRpcProvider(network.rpcUrl);
-      const iface = new ethers.Interface(ERC20_TRANSFER_ABI);
       const expectedTo = ethers.getAddress(address);
       const latestBlock = await provider.getBlockNumber();
       const fromBlock = Math.max(0, latestBlock - PRIVY_INBOUND_LOOKBACK_BLOCKS);
+      const tokenAddress = network.tokenAddress;
 
-      const logs = await provider.getLogs({
-        address: network.tokenAddress,
-        topics: [USDC_TRANSFER_TOPIC, null, ethers.zeroPadValue(expectedTo, 32)],
+      const candidates = await collectPrivyInboundCandidates({
+        provider,
+        rpcUrl: network.rpcUrl,
+        tokenAddress,
+        expectedTo,
         fromBlock,
         toBlock: latestBlock
       });
 
-      // Newest first so concurrent deposits credit in arrival order.
-      const ordered = [...logs].reverse();
-
-      for (const log of ordered) {
-        const parsed = iface.parseLog({ topics: log.topics as string[], data: log.data });
-        if (!parsed) continue;
-
-        const from = ethers.getAddress(parsed.args.from as string);
-        const to = ethers.getAddress(parsed.args.to as string);
-        const value = parsed.args.value as bigint;
+      for (const candidate of candidates) {
+        const value = candidate.value;
         if (value <= 0n) continue;
 
-        const receipt = await provider.getTransactionReceipt(log.transactionHash);
+        const receipt = await provider.getTransactionReceipt(candidate.transactionHash);
         const confirmations = receipt ? latestBlock - receipt.blockNumber + 1 : 0;
         if (!receipt || receipt.status !== 1 || confirmations < paymentMinimumConfirmations()) {
           continue;
         }
 
-        if (await txHashAlreadyRecorded(log.transactionHash)) {
+        if (await txHashAlreadyRecorded(candidate.transactionHash)) {
           continue;
         }
 
+        const from = candidate.from
+          ? ethers.getAddress(candidate.from)
+          : ethers.getAddress(
+              (await provider.getTransaction(candidate.transactionHash))?.from ?? ethers.ZeroAddress
+            );
+        const to = expectedTo;
         const amountUsd = Number(ethers.formatUnits(value, network.decimals));
         const recorded = await recordPrivyInboundDeposit({
           userId,
           amountUsd,
           from,
           to,
-          txHash: log.transactionHash,
+          txHash: candidate.transactionHash,
           blockNumber: receipt.blockNumber
         });
 
         if (recorded) {
           newInbounds.push({
-            txHash: log.transactionHash,
+            txHash: candidate.transactionHash,
             amountUsd,
             from,
             to,

@@ -37,13 +37,15 @@ function isActive(pathname: string, href: string): boolean {
 
 export function PwaShell({ children }: Props) {
   const pathname = usePathname();
-  const { data: session } = useSession();
+  const { data: session, status } = useSession();
   const t = useTranslation();
   const { profile } = useAccountStatus();
-  const firstName =
-    profile?.fullName?.split(' ')[0]?.toUpperCase() ??
-    session?.user?.name?.split(' ')[0]?.toUpperCase() ??
-    'INVERSOR';
+  const isSignedIn = status === 'authenticated' && Boolean(session?.user?.accessToken);
+  const firstName = isSignedIn
+    ? profile?.fullName?.split(' ')[0]?.toUpperCase() ??
+      session?.user?.name?.split(' ')[0]?.toUpperCase() ??
+      t.pwaHome.guestName
+    : t.pwaHome.guestName;
   const photoUrl = useProfilePhoto();
   const { unreadCount } = useNotifications();
   const [whatsappPhone, setWhatsappPhone] = useState(() => getWhatsAppPhone());

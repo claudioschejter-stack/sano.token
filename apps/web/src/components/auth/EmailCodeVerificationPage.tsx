@@ -28,6 +28,9 @@ export function EmailCodeVerificationPage() {
   const [loading, setLoading] = useState(false);
   const [sending, setSending] = useState(true);
   const [maskedEmail, setMaskedEmail] = useState<string | null>(null);
+  const [maskedPhone, setMaskedPhone] = useState<string | null>(null);
+  const [smsDelivered, setSmsDelivered] = useState(false);
+  const [microsoftMailbox, setMicrosoftMailbox] = useState(false);
   const [remainingAttempts, setRemainingAttempts] = useState<number | null>(null);
   const [lockedSeconds, setLockedSeconds] = useState<number | null>(null);
   const [resendIn, setResendIn] = useState(0);
@@ -45,6 +48,9 @@ export function EmailCodeVerificationPage() {
     const data = (await res.json().catch(() => ({}))) as {
       ok?: boolean;
       maskedEmail?: string;
+      maskedPhone?: string;
+      smsDelivered?: boolean;
+      microsoftMailbox?: boolean;
       delivered?: boolean;
       error?: string;
       remainingSeconds?: number;
@@ -65,6 +71,9 @@ export function EmailCodeVerificationPage() {
     }
 
     setMaskedEmail(data.maskedEmail ?? null);
+    setSmsDelivered(data.smsDelivered === true);
+    setMaskedPhone(data.maskedPhone ?? null);
+    setMicrosoftMailbox(data.microsoftMailbox === true);
     // Delivery is reported separately: the code exists either way, but if the
     // provider rejected it, saying "check your inbox" would be a lie.
     if (data.delivered === false) {
@@ -169,6 +178,16 @@ export function EmailCodeVerificationPage() {
                 ? tv.emailCodeDesc.replace('{email}', maskedEmail)
                 : tv.emailCodeDescGeneric}
             </p>
+            {smsDelivered && maskedPhone ? (
+              <p className="mt-2 text-sm font-medium text-slate-700">
+                {tv.emailCodeSmsAlso.replace('{phone}', maskedPhone)}
+              </p>
+            ) : null}
+            {microsoftMailbox ? (
+              <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-left text-xs text-amber-900">
+                {tv.emailCodeHotmailHint}
+              </p>
+            ) : null}
           </div>
 
           {lockedSeconds ? (

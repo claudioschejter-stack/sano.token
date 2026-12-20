@@ -25,6 +25,10 @@ export async function GET(request: Request) {
     return { error: error instanceof Error ? error.message.slice(0, 200) : 'TRANSFERS_FAILED' };
   });
 
+  /**
+   * Morpho runs second and has its own budget. A partial transfers pass must not
+   * skip Morpho entirely — both leave a watermark and catch up on later crons.
+   */
   const morpho = await indexMorphoMovements().catch((error) => {
     console.error('[cron/index-token-movements] morpho', error);
     return { error: error instanceof Error ? error.message.slice(0, 200) : 'MORPHO_FAILED' };

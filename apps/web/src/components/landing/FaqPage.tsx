@@ -2,13 +2,16 @@
 // accordion open/close natively so all answer text is SSR-rendered and SEO-visible.
 import Link from 'next/link';
 import { LandingHeader } from './LandingHeader';
+import { resolveServerLocale } from '../../i18n/detectLocaleServer';
+import type { Locale } from '../../i18n';
+import { withLocalePrefix } from '../../lib/i18n/localeRouting';
 
 type FaqItem = {
   question: string;
   answer: string;
 };
 
-const FAQ_ITEMS: FaqItem[] = [
+const FAQ_ITEMS_ES: FaqItem[] = [
   {
     question: '¿Qué es un token RWA?',
     answer:
@@ -61,13 +64,68 @@ const FAQ_ITEMS: FaqItem[] = [
   }
 ];
 
-// fix: 3 native <details>/<summary> renders answer text in SSR HTML; no useState needed
+const FAQ_ITEMS_EN: FaqItem[] = [
+  {
+    question: 'What is an RWA token?',
+    answer:
+      'An RWA (Real World Asset) token is a digital representation of a real asset — such as energy infrastructure or real estate — on a blockchain. At Sanova Global, tokens represent private fiduciary participation rights in the Sanova Global RWA Trust, backed by Vaca Muerta projects.'
+  },
+  {
+    question: 'How does tokenization work at Sanova?',
+    answer:
+      'Sanova issues ERC-4626 tokens on Base (an Ethereum L2). Each token represents a proportional interest in a trust compartment. Investors receive USDC yields directly in their wallet, automatically and transparently.'
+  },
+  {
+    question: 'Is it legal to invest in Sanova from Argentina?',
+    answer:
+      'Yes. Sanova Global SAS operates under the Sanova Global RWA Trust framed by Argentina’s Law 24.441. It is a private placement of fiduciary units; it is not a public offering of securities and does not require CNV registration (Law 26.831, art. 2).'
+  },
+  {
+    question: 'Can I invest from abroad?',
+    answer:
+      'Yes. We accept verified investors from more than 15 countries. KYC is fully digital. Payments can be made by card, bank wire, or USDC on Base. Yields are distributed in USDC to your Privy wallet.'
+  },
+  {
+    question: 'What is the minimum investment?',
+    answer:
+      'The minimum varies by compartment. Check the marketplace for each project’s current terms. In general, we aim to keep entry amounts accessible so institutional-quality assets are not limited to large tickets.'
+  },
+  {
+    question: 'How do I receive yields?',
+    answer:
+      'Yields are paid in USDC on Base directly to your Privy embedded wallet. You do not manage private keys yourself; Privy protects them with MPC. You can withdraw USDC to an external wallet at any time.'
+  },
+  {
+    question: 'What is Vaca Muerta and why invest there?',
+    answer:
+      'Vaca Muerta is the world’s second-largest unconventional gas reserve and fourth-largest shale oil reserve, located in Neuquén, Argentina. With more than 30,000 km², it is one of the most productive shale formations in the Southern Hemisphere, with decades of extraction potential.'
+  },
+  {
+    question: 'What are the risks of investing in RWA tokens?',
+    answer:
+      'As with any investment, risks include oil/gas price volatility, regulatory risk, trust operational risk, and liquidity risk (tokens are private instruments). Read the Legal Terms before investing and consult a financial advisor.'
+  },
+  {
+    question: 'How do I complete KYC?',
+    answer:
+      'Identity verification (KYC) is fully digital and usually takes under 10 minutes. You need a valid ID and a selfie. Once approved, you are whitelisted for the trust and can start investing.'
+  },
+  {
+    question: 'Can I sell my tokens?',
+    answer:
+      'Sanova tokens are private-placement instruments with a secondary market inside the platform. You may offer positions to other verified investors. Liquidity depends on secondary-market demand at any given time.'
+  }
+];
+
+function faqItemsForLocale(locale: Locale): FaqItem[] {
+  return locale === 'es' ? FAQ_ITEMS_ES : FAQ_ITEMS_EN;
+}
+
 function FaqAccordion({ item }: { item: FaqItem }) {
   return (
     <details className="group border-b border-slate-200 open:pb-1">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-5 text-left marker:hidden">
         <span className="font-medium text-slate-900">{item.question}</span>
-        {/* CSS chevron that flips on open */}
         <span
           className="pointer-events-none shrink-0 select-none text-slate-400 transition-transform group-open:rotate-180"
           aria-hidden
@@ -75,46 +133,48 @@ function FaqAccordion({ item }: { item: FaqItem }) {
           ▾
         </span>
       </summary>
-      {/* Answer is always in the DOM — visible to search engines and screen readers */}
       <div className="pb-5 pr-8 text-sm leading-relaxed text-slate-600">{item.answer}</div>
     </details>
   );
 }
 
-export function FaqPage() {
+export async function FaqPage() {
+  const locale = await resolveServerLocale();
+  const items = faqItemsForLocale(locale);
+  const isEs = locale === 'es';
+
   return (
     <div className="min-h-screen bg-white">
       <LandingHeader />
 
       <main className="mx-auto max-w-3xl px-4 py-16 md:px-6 md:py-24">
-        {/* Hero */}
         <div className="mb-12 text-center">
           <p className="mb-3 text-sm font-semibold uppercase tracking-widest text-blue-600">
-            Preguntas frecuentes
+            {isEs ? 'Preguntas frecuentes' : 'Frequently asked questions'}
           </p>
-          <h1 className="text-4xl font-bold tracking-tight text-slate-900 sm:text-5xl">
-            FAQ
-          </h1>
+          <h1 className="text-4xl font-bold tracking-tight text-slate-900 sm:text-5xl">FAQ</h1>
           <p className="mx-auto mt-6 max-w-xl text-lg leading-relaxed text-slate-600">
-            Todo lo que necesitás saber sobre la inversión en activos tokenizados con Sanova Global.
+            {isEs
+              ? 'Todo lo que necesitás saber sobre la inversión en activos tokenizados con Sanova Global.'
+              : 'Everything you need to know about investing in tokenized real assets with Sanova Global.'}
           </p>
         </div>
 
-        {/* Accordion */}
         <div className="divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white px-6">
-          {FAQ_ITEMS.map((item) => (
+          {items.map((item) => (
             <FaqAccordion key={item.question} item={item} />
           ))}
         </div>
 
-        {/* CTA */}
         <div className="mt-12 rounded-2xl bg-slate-50 p-8 text-center">
-          <p className="text-slate-700">¿No encontraste lo que buscabas?</p>
+          <p className="text-slate-700">
+            {isEs ? '¿No encontraste lo que buscabas?' : 'Didn’t find what you needed?'}
+          </p>
           <Link
-            href="/contacto"
+            href={withLocalePrefix(locale, '/contacto')}
             className="mt-4 inline-flex items-center gap-2 rounded-full bg-blue-600 px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-500"
           >
-            Contactanos
+            {isEs ? 'Contactanos' : 'Contact us'}
           </Link>
         </div>
       </main>

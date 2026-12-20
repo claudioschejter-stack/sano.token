@@ -2,6 +2,11 @@ import { Interface, JsonRpcProvider, type Log } from 'ethers';
 import { prisma } from '@sanova/database';
 import { getLendingChainConfig } from '../lending/baseContracts';
 import { usdcDecimals } from '../payments/paymentConfig';
+import {
+  ethGetLogsChunkBlocks,
+  ethGetLogsMaxSpanBlocks,
+  preferWideEthGetLogsRpc
+} from '../blockchain/ethGetLogsChunk';
 import { readWithRetry } from '../blockchain/rpcRetry';
 import { readVaultShareDecimals } from '../blockchain/vaultShareUnits';
 import { recordTokenMovement, type TokenMovementKindName } from './tokenMovementLedger';
@@ -17,9 +22,8 @@ import { resolveLedgerStartBlock } from './ledgerWatermark';
  * transfers and simply had no row for the loan that followed.
  */
 
-const RPC_CHUNK = 9_500;
 const DEFAULT_LOOKBACK = 40_000;
-const MAX_SPAN_BLOCKS = 400_000;
+const RUN_BUDGET_MS = 240_000;
 
 const MORPHO_EVENTS = new Interface([
   'event Supply(bytes32 indexed id, address indexed caller, address indexed onBehalf, uint256 assets, uint256 shares)',
@@ -107,14 +111,15 @@ export async function indexMorphoMovements(input?: {
   }
 
   const morpho = getLendingChainConfig().morpho;
-  const ownProvider = input?.provider
-    ? null
-    : new JsonRpcProvider(
-        process.env.LENDING_BASE_RPC_URL?.trim() ||
-          process.env.BASE_RPC_URL?.trim() ||
-          'https://mainnet.base.org'
-      );
+  const rpcUrl = preferWideEthGetLogsRpc(
+    process.env.LENDING_BASE_RPC_URL?.trim() || process.env.BASE_RPC_URL?.trim()
+  );
+  const ownProvider = input?.provider ? null : new JsonRpcProvider(rpcUrl);
   const provider = input?.provider ?? ownProvider!;
+  /** When the caller injects a provider we cannot see its URL — stay conservative. */
+  const chunkRpcHint = input?.provider ? null : rpcUrl;
+  const rpcChunk = ethGetLogsChunkBlocks(chunkRpcHint);
+  const maxSpan = ethGetLogsMaxSpanBlocks(chunkRpcHint);
 
   try {
     const registry = await platformAddressRegistry();
@@ -123,11 +128,12 @@ export async function indexMorphoMovements(input?: {
       contractAddress: morpho,
       latestBlock: latest,
       fallbackLookback: input?.lookbackBlocks ?? DEFAULT_LOOKBACK,
-      maxSpan: MAX_SPAN_BLOCKS
+      maxSpan
     });
 
     let indexed = 0;
     const topics = eventTopicFilter([...projectByMarketId.keys()]);
+    const deadline = Date.now() + RUN_BUDGET_MS;
 
     /**
      * A log carries no timestamp, and a ledger without "when" is half a ledger.
@@ -146,8 +152,12 @@ export async function indexMorphoMovements(input?: {
       return at;
     };
 
-    for (let start = startBlock; start <= latest; start += RPC_CHUNK) {
-      const end = Math.min(start + RPC_CHUNK - 1, latest);
+    for (let start = startBlock; start <= latest; start += rpcChunk) {
+      if (Date.now() > deadline) {
+        skipped.push(`presupuesto agotado en bloque ${start}`);
+        break;
+      }
+      const end = Math.min(start + rpcChunk - 1, latest);
       const logs = await readWithRetry(() =>
         provider.getLogs({ address: morpho, fromBlock: start, toBlock: end, topics })
       );
