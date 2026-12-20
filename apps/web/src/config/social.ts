@@ -25,8 +25,17 @@ export function youtubeVideoIdFromUrl(url: string): string | null {
       return id || null;
     }
 
-    if (host === 'youtube.com' || host === 'm.youtube.com') {
-      return parsed.searchParams.get('v');
+    if (host === 'youtube.com' || host === 'm.youtube.com' || host === 'youtube-nocookie.com') {
+      const fromQuery = parsed.searchParams.get('v');
+      if (fromQuery) {
+        return fromQuery;
+      }
+
+      const parts = parsed.pathname.split('/').filter(Boolean);
+      // /shorts/<id>, /embed/<id>, /live/<id>
+      if (parts.length >= 2 && ['shorts', 'embed', 'live'].includes(parts[0])) {
+        return parts[1] || null;
+      }
     }
   } catch {
     return null;
@@ -34,7 +43,6 @@ export function youtubeVideoIdFromUrl(url: string): string | null {
 
   return null;
 }
-
 function buildFeaturedVideo(watchUrl: string): FeaturedYouTubeVideo | null {
   const id = youtubeVideoIdFromUrl(watchUrl);
   if (!id) {

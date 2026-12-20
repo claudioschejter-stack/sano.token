@@ -8,12 +8,16 @@ import {
 } from './social';
 
 describe('social youtube config', () => {
-  it('extracts video ids from watch and youtu.be urls', () => {
+  it('extracts video ids from watch, shorts, embed and youtu.be urls', () => {
     expect(youtubeVideoIdFromUrl('https://www.youtube.com/watch?v=p6MRv3dNFt8&list=PLaz-FiJ6v_TE')).toBe(
       'p6MRv3dNFt8'
     );
     expect(youtubeVideoIdFromUrl('https://youtu.be/OpZ2YUh0lMY?si=a3ND2cQiu-lE4yw9')).toBe(
       'OpZ2YUh0lMY'
+    );
+    expect(youtubeVideoIdFromUrl('https://www.youtube.com/shorts/kjPpMdFweAM')).toBe('kjPpMdFweAM');
+    expect(youtubeVideoIdFromUrl('https://www.youtube-nocookie.com/embed/kjPpMdFweAM?rel=0')).toBe(
+      'kjPpMdFweAM'
     );
   });
 

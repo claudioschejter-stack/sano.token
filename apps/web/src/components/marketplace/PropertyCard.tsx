@@ -7,6 +7,7 @@ import { useLocalCurrency } from '../../hooks/useLocalCurrency';
 import type { LaunchContracts, LaunchMediaItem } from '../../lib/admin/launchTypes';
 import type { SystemRole } from '../../lib/auth/roles';
 import type { SecondaryMarketHolding } from '../../types/secondaryMarket';
+import { buildFeaturedVideoFromId, youtubeVideoIdFromUrl } from '../../config/social';
 import { placementProgress } from '../../lib/marketplace/placementProgress';
 import { LaunchContractsPanel } from './LaunchContractsPanel';
 import { PropertyCardActions } from './PropertyCardActions';
@@ -132,6 +133,11 @@ export function PropertyCard({
   const currentSlide = slides[heroIndex] ?? slides[0];
   const heroUrl = currentSlide?.url ?? imageUrl;
   const isExternalMedia = heroUrl.startsWith('http');
+  const youtubeReelId =
+    currentSlide?.type === 'reel' ? youtubeVideoIdFromUrl(heroUrl) : null;
+  const youtubeEmbedUrl = youtubeReelId
+    ? buildFeaturedVideoFromId(youtubeReelId).embedUrl
+    : null;
 
   const estimatedAnnualYieldUsd = pricePerTokenUsd * (apyPercent / 100);
   const placement = placementProgress({ availableTokens, totalTokens });
@@ -163,7 +169,18 @@ export function PropertyCard({
       className={`group flex h-full flex-col overflow-hidden rounded-xl ${cardShell} transition-all duration-300 ${className}`.trim()}
     >
       <div className="relative h-48 w-full shrink-0 overflow-hidden sm:h-56">
-        {currentSlide?.type === 'reel' ? (
+        {currentSlide?.type === 'reel' && youtubeEmbedUrl ? (
+          <iframe
+            key={heroUrl}
+            src={`${youtubeEmbedUrl}&autoplay=1&mute=1&playsinline=1&loop=1&playlist=${youtubeReelId}`}
+            title={title}
+            className="h-full w-full border-0 object-cover"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            allowFullScreen
+            loading="lazy"
+            referrerPolicy="strict-origin-when-cross-origin"
+          />
+        ) : currentSlide?.type === 'reel' ? (
           <video
             key={heroUrl}
             src={heroUrl}

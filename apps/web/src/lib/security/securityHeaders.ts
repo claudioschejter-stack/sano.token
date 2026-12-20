@@ -61,6 +61,8 @@ export function applySecurityHeaders(
     "style-src 'self' 'unsafe-inline' https:",
     "script-src 'self' 'unsafe-inline' 'unsafe-eval' https:",
     "connect-src 'self' https: wss:",
+    // Marketplace reels may be direct MP4s (Supabase) or provider embeds (frame-src).
+    "media-src 'self' blob: data: https:",
     "frame-src 'self' https:"
   ].join('; ');
 
