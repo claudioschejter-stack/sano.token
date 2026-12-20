@@ -259,6 +259,13 @@ export const privyClientConfig: PrivyClientConfig = {
     /** Gas: Dashboard → User pays (USDC on Base) via Transfer API, not RPC sponsor_options. */
     showWalletUIs: false
   },
+  // Wagmi/RainbowKit already own WalletConnect for checkout. Letting Privy
+  // init Core too logs "WalletConnect Core is already initialized".
+  externalWallets: {
+    walletConnect: {
+      enabled: false
+    }
+  },
   defaultChain: base,
   supportedChains: [base]
 };
