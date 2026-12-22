@@ -46,7 +46,7 @@ export const id = {
     publicPreviewHint: "Ekonomi terperinci (harga, kinerja, penempatan) hanya ditampilkan kepada investor terverifikasi setelah mengakses platform.",
     viewMap: "Lihat di peta",
     viewReel: "Lihat gulungan",
-    generatesUsdcIncome: "Hasilkan pendapatan dalam USDC",
+    generatesUsdcIncome: "Beli Token",
     fullySoldOut: "Terjual seluruhnya",
     soldOut: "TERJUAL",
     soldOutHint: "Edisi terjual habis di pasar utama. Periksa pasar sekunder.",

@@ -46,7 +46,7 @@ export const de = {
     publicPreviewHint: "Detaillierte Wirtschaftsdaten (Preis, Leistung, Platzierung) werden nur verifizierten Anlegern nach Zugriff auf die Plattform angezeigt.",
     viewMap: "Siehe auf der Karte",
     viewReel: "Siehe Rolle",
-    generatesUsdcIncome: "Generieren Sie Einkommen in USDC",
+    generatesUsdcIncome: "Token kaufen",
     fullySoldOut: "Völlig verkauft",
     soldOut: "VERKAUFT",
     soldOutHint: "Ausgabe im Primärmarkt ausverkauft. Überprüfen Sie den Sekundärmarkt.",

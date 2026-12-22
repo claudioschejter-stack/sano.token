@@ -61,7 +61,7 @@ export const es = {
       'La economía detallada (precio, rendimiento, colocación) se muestra solo a inversores verificados tras el acceso a la plataforma.',
     viewMap: 'Ver en mapa',
     viewReel: 'Ver reel',
-    generatesUsdcIncome: 'Genera ingresos en USDC',
+    generatesUsdcIncome: 'Comprar Token',
     fullySoldOut: 'Totalmente vendido',
     soldOut: 'VENDIDO',
     soldOutHint: 'Emisión agotada en marketplace primario. Consultá el mercado secundario.',

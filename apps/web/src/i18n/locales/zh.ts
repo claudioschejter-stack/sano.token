@@ -46,7 +46,7 @@ export const zh = {
     publicPreviewHint: "详细的经济信息（价格、业绩、配置）仅在访问平台后向经过验证的投资者显示。",
     viewMap: "在地图上查看",
     viewReel: "参见卷轴",
-    generatesUsdcIncome: "以 USDC 产生收入",
+    generatesUsdcIncome: "购买代币",
     fullySoldOut: "已全部售出",
     soldOut: "卖",
     soldOutHint: "发行在主要市场已售罄。检查二级市场。",

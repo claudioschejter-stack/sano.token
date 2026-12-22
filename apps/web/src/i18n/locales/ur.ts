@@ -46,7 +46,7 @@ export const ur = {
     publicPreviewHint: "تفصیلی معاشیات (قیمت، کارکردگی، جگہ کا تعین) صرف تصدیق شدہ سرمایہ کاروں کو پلیٹ فارم تک رسائی کے بعد دکھائی جاتی ہے۔",
     viewMap: "نقشے پر دیکھیں",
     viewReel: "ریل دیکھیں",
-    generatesUsdcIncome: "USDC میں آمدنی پیدا کریں۔",
+    generatesUsdcIncome: "ٹوکن خریدیں",
     fullySoldOut: "مکمل طور پر فروخت ہوا۔",
     soldOut: "فروخت",
     soldOutHint: "مسئلہ بنیادی بازار میں فروخت ہو گیا۔ سیکنڈری مارکیٹ چیک کریں۔",

@@ -46,7 +46,7 @@ export const sw = {
     publicPreviewHint: "Uchumi wa kina (bei, utendaji, uwekaji) huonyeshwa tu kwa wawekezaji walioidhinishwa baada ya kufikia jukwaa.",
     viewMap: "Tazama kwenye ramani",
     viewReel: "Tazama reel",
-    generatesUsdcIncome: "Tengeneza mapato kwa USDC",
+    generatesUsdcIncome: "Nunua Token",
     fullySoldOut: "Inauzwa kabisa",
     soldOut: "INAUZWA",
     soldOutHint: "Suala kuuzwa katika soko la msingi. Angalia soko la sekondari.",

@@ -46,7 +46,7 @@ export const pt = {
     publicPreviewHint: "A economia detalhada (preço, desempenho, colocação) é mostrada apenas aos investidores verificados após acessarem a plataforma.",
     viewMap: "Veja no mapa",
     viewReel: "Veja o rolo",
-    generatesUsdcIncome: "Gerar renda em USDC",
+    generatesUsdcIncome: "Comprar Token",
     fullySoldOut: "Totalmente vendido",
     soldOut: "VENDIDO",
     soldOutHint: "Edição esgotada no mercado primário. Verifique o mercado secundário.",

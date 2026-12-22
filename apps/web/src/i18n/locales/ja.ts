@@ -46,7 +46,7 @@ export const ja = {
     publicPreviewHint: "詳細な経済状況 (価格、パフォーマンス、配置) は、プラットフォームにアクセスした後、認証された投資家にのみ表示されます。",
     viewMap: "地図で見る",
     viewReel: "リールを参照",
-    generatesUsdcIncome: "USDCで収入を生み出す",
+    generatesUsdcIncome: "トークンを購入",
     fullySoldOut: "完全に売れた",
     soldOut: "販売済み",
     soldOutHint: "この号はプライマリーマーケットプレイスで完売しました。 流通市場をチェックしてください。",

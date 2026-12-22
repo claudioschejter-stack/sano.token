@@ -46,7 +46,7 @@ export const ar = {
     publicPreviewHint: "يتم عرض التفاصيل الاقتصادية (السعر والأداء والتنسيب) فقط للمستثمرين المعتمدين بعد الوصول إلى المنصة.",
     viewMap: "انظر على الخريطة",
     viewReel: "انظر بكرة",
-    generatesUsdcIncome: "توليد الدخل في USDC",
+    generatesUsdcIncome: "شراء التوكن",
     fullySoldOut: "بيعت بالكامل",
     soldOut: "مُباع",
     soldOutHint: "تم بيع الإصدار في السوق الأولية. التحقق من السوق الثانوية.",

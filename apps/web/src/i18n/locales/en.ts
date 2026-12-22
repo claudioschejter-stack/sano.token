@@ -59,7 +59,7 @@ export const en = {
       "Detailed economics (price, yield, placement) are available only to verified investors after platform access.",
     viewMap: "See on map",
     viewReel: "See reel",
-    generatesUsdcIncome: "Generates income in USDC",
+    generatesUsdcIncome: "Buy Token",
     fullySoldOut: "Fully sold out",
     soldOut: "SOLD OUT",
     soldOutHint: "Primary marketplace allocation is sold out. Check the secondary market.",
