@@ -20,7 +20,7 @@ export const en = {
     securityDescription: "Set up two-factor authentication (2FA) to protect your account."
   },
   brand: {
-    portalSubtitle: "RWA Portal"
+    portalSubtitle: "Account settings"
   },
   common: {
     buyNow: "Buy Now",
@@ -192,14 +192,14 @@ export const en = {
   nav: {
     language: "Language",
     home: "Start",
-    dashboard: "Control panel",
-    panel: "Control panel",
+    dashboard: "Account summary",
+    panel: "Account summary",
     marketplace: "Properties",
     myAssets: "My Assets",
     investments: "Investments",
     myWallet: "My Wallet",
     cashFlow: "Cash Flow",
-    collectionWallet: "Collection wallet",
+    collectionWallet: "Sanova wallet",
     secondaryMarket: "Secondary Market",
     settings: "Settings",
     signOut: "Sign Out",
@@ -1493,7 +1493,7 @@ export const en = {
       "To pay with your own wallet (USDC on-chain), set up and connect it in the dashboard (Collection wallet section).",
     goToCollectionWallet: "Go to dashboard",
     addToCart: "Add to cart",
-    viewCart: "View cart",
+    viewCart: "Shopping cart",
     depositCta: "Deposit",
     localRailPendingTitle: "Payment registered — pending reconciliation",
     localRailPendingBody:
@@ -1787,11 +1787,11 @@ export const en = {
   },
   dashboard: {
     eyebrow: "Capital and Coverage",
-    title: "Control Panel",
+    title: "Account summary",
     subtitle: "Institutional tracking of liquid cash flow, debt coverage and performance of tokenized physical assets.",
-    walletConnectionTitle: "Wallet connection",
+    walletConnectionTitle: "Sanova wallet (Privy)",
     walletConnectionIntro:
-      "Use Coinbase Wallet (recommended) or connect another wallet via WalletConnect. The address is saved to your profile for payments, deposits and USDC rent payouts. The address is saved to your investor profile for future operations.",
+      "Sanova uses only your Sanova wallet (Privy) on Base: that is where you pay for tokens, receive tokens, and collect USDC dividends. To move funds to another wallet (Coinbase, bank app, etc.), send USDC or tokens from Privy — the platform does not connect to external wallets.",
     kpiDividends: "Cash Dividends Received (USDC)",
     kpiDividendsHint: "Accumulated settled via on-chain listener",
     kpiDebtCoverage: "Active Debt Coverage",

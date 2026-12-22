@@ -22,7 +22,7 @@ export const es = {
     securityDescription: 'Configura la autenticación de dos factores (2FA) para proteger tu cuenta.'
   },
   brand: {
-    portalSubtitle: 'Portal RWA'
+    portalSubtitle: 'Configuración cuenta'
   },
   common: {
     buyNow: 'Comprar Ahora',
@@ -198,14 +198,14 @@ export const es = {
   nav: {
     language: 'Idioma',
     home: 'Inicio',
-    dashboard: 'Panel de control',
-    panel: 'Panel de control',
+    dashboard: 'Resumen de cuenta',
+    panel: 'Resumen de cuenta',
     marketplace: 'Propiedades',
     myAssets: 'Mis Activos',
     investments: 'Inversiones',
     myWallet: 'Mi Cartera',
     cashFlow: 'Flujo de Caja',
-    collectionWallet: 'Wallet de cobro',
+    collectionWallet: 'Wallet Sanova',
     secondaryMarket: 'Mercado Secundario',
     settings: 'Configuración',
     signOut: 'Cerrar Sesión',
@@ -1509,7 +1509,7 @@ export const es = {
       'Para pagar con cartera propia (USDC on-chain), configurá y conectá tu billetera en Panel de control.',
     goToCollectionWallet: 'Ir a Panel de control',
     addToCart: 'Agregar al carrito',
-    viewCart: 'Ver carrito',
+    viewCart: 'Carrito de compras',
     depositCta: 'Depositar',
     localRailPendingTitle: 'Pago registrado — pendiente de conciliación',
     localRailPendingBody:
@@ -1803,12 +1803,12 @@ export const es = {
   },
   dashboard: {
     eyebrow: 'Capital y Cobertura',
-    title: 'Panel de Control',
+    title: 'Resumen de cuenta',
     subtitle:
       'Seguimiento institucional del flujo de caja líquido, cobertura de deuda y rendimiento de activos físicos tokenizados.',
-    walletConnectionTitle: 'Conexión de billetera',
+    walletConnectionTitle: 'Wallet Sanova (Privy)',
     walletConnectionIntro:
-      'Usá Coinbase Wallet (recomendado) o conectá otra billetera con WalletConnect. La dirección queda en tu perfil para pagos, depósitos y cobro de rentas en USDC. La dirección se guarda en tu perfil de inversor para futuras operaciones.',
+      'Sanova opera únicamente con tu Wallet Sanova (Privy) en Base: ahí pagás tokens, recibís tokens y cobrás dividendos en USDC. Si querés mover fondos a otra billetera (Coinbase, bank app, etc.), enviá USDC o tokens desde Privy; la plataforma no se conecta a wallets externas.',
     kpiDividends: 'Dividendos en Efectivo Recibidos (USDC)',
     kpiDividendsHint: 'Acumulado liquidado vía listener on-chain',
     kpiDebtCoverage: 'Cobertura de Deuda Activa',

@@ -11,7 +11,6 @@ import {
   QrCode,
   Settings,
   Shield,
-  ShieldCheck,
   ShoppingBag,
   TrendingUp,
   UserCheck,
@@ -158,11 +157,16 @@ function SidebarContent({
     : isAdvisorStaff
       ? t.advisorPortal.clientsTitle
       : t.brand.portalSubtitle;
+  const brandHref = isAdmin || isAdvisorStaff ? '/' : '/dashboard/settings/security';
 
   return (
     <>
       <div className="hidden border-b border-terminal-border bg-terminal-card p-3 md:block">
-        <PortalBrandFrames portalSubtitle={portalSubtitle} onNavigate={onNavigate} />
+        <PortalBrandFrames
+          portalSubtitle={portalSubtitle}
+          href={brandHref}
+          onNavigate={onNavigate}
+        />
       </div>
 
       <div className="px-4 pt-[4mm] md:pt-4">
@@ -375,14 +379,6 @@ export function AppSidebar() {
             <SidebarLanguageButton onLocaleSelected={closeMobile} />
           </div>
           <ThemeToggleButton />
-          <Link
-            href="/dashboard/settings/security"
-            onClick={closeMobile}
-            className="flex items-center gap-3 rounded-lg px-3 py-2 text-terminal-muted transition-colors hover:bg-terminal-bg hover:text-terminal-text"
-          >
-            <ShieldCheck size={18} />
-            <span className="text-sm">Seguridad (2FA)</span>
-          </Link>
           {signOutButton}
         </div>
       </aside>

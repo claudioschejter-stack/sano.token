@@ -354,25 +354,30 @@ export function InvestorWalletLinker({
     walletGuard.isWalletMismatch &&
     Boolean(address) &&
     Boolean(walletGuard.linkedWallet);
+  // Platform wallets are Privy-only: do not offer Coinbase reconnect/replace on dashboard.
   const showConnectButtons = isDashboard
-    ? walletChangeMode || !walletGuard.isWalletLinked
+    ? (!walletGuard.isPrivyLinked && (walletChangeMode || !walletGuard.isWalletLinked))
     : walletChangeMode || (!walletGuard.canSignOnChain && !showReplaceWallet);
   const showDashboardCurrentWallet =
     isDashboard && Boolean(walletGuard.linkedWallet) && !walletChangeMode;
-  const showDashboardChangeButton = showDashboardCurrentWallet;
+  const showDashboardChangeButton = showDashboardCurrentWallet && !walletGuard.isPrivyLinked;
   const needsLinkedReconnect = walletGuard.isWalletLinked && !walletGuard.isConnected;
   const currentWalletAddress = walletGuard.linkedWallet ?? displayAddress;
 
   const currentWalletName = useMemo(() => {
+    if (walletGuard.isPrivyLinked || walletGuard.linkedWalletProvider?.toLowerCase().includes('privy')) {
+      return 'Privy Wallet';
+    }
     const liveName = normalizeWalletDisplayName(
       isConnected && walletGuard.canSignOnChain ? activeConnector?.name : undefined,
-      'coinbase'
+      walletGuard.linkedWalletProvider
     );
     return liveName ?? walletGuard.linkedWalletProvider;
   }, [
     activeConnector?.name,
     isConnected,
     walletGuard.canSignOnChain,
+    walletGuard.isPrivyLinked,
     walletGuard.linkedWalletProvider
   ]);
   const linkedAddressLabel = walletGuard.linkedWallet
@@ -491,7 +496,7 @@ export function InvestorWalletLinker({
         </button>
       ) : null}
 
-      {isDashboard && walletGuard.isWalletMismatch && !walletChangeMode ? (
+      {isDashboard && walletGuard.isWalletMismatch && !walletChangeMode && !walletGuard.isPrivyLinked ? (
         <p className="w-full max-w-none text-xs font-medium text-terminal-warning">{w.walletMismatch}</p>
       ) : null}
 
