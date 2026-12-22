@@ -25,6 +25,11 @@ type RipioCheckoutInput = {
   redirectPath?: string | null;
   paymentOptionRail?: string | null;
   /**
+   * `investor_wallet` = buy USDC into the Sanova Privy wallet (deposit/fund).
+   * `treasury` (default) = purchase settlement to Base treasury.
+   */
+  creditDestination?: 'treasury' | 'investor_wallet';
+  /**
    * After creating the on-ramp order in sandbox, call simulateDeposit so the
    * fiat leg completes without a real bank transfer (Macro→Ripio CVU).
    */
@@ -83,9 +88,20 @@ export async function createRipioOnRampCheckout(input: RipioCheckoutInput): Prom
   }
 
   const network = getStablecoinNetwork('BASE');
-  const depositAddress = network.treasuryAddress ?? input.walletAddress?.trim();
+  const creditDestination = input.creditDestination === 'investor_wallet' ? 'investor_wallet' : 'treasury';
+  const investorWallet = input.walletAddress?.trim() || null;
+  const depositAddress =
+    creditDestination === 'investor_wallet'
+      ? investorWallet
+      : network.treasuryAddress ?? investorWallet;
   if (!depositAddress) {
-    return { provider: 'ripio', metadata: { configured: true, error: 'TREASURY_NOT_CONFIGURED' } };
+    return {
+      provider: 'ripio',
+      metadata: {
+        configured: true,
+        error: creditDestination === 'investor_wallet' ? 'INVESTOR_WALLET_REQUIRED' : 'TREASURY_NOT_CONFIGURED'
+      }
+    };
   }
 
   try {
@@ -160,6 +176,8 @@ export async function createRipioOnRampCheckout(input: RipioCheckoutInput): Prom
       metadata: {
         configured: true,
         mode: 'ripio_on_ramp',
+        creditDestination,
+        depositAddress,
         sandbox: ripioSandbox() || chain.includes('SEPOLIA') || currency === 'RTEST',
         network: network.id,
         chain,

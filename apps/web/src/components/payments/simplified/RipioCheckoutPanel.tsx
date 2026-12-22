@@ -10,11 +10,12 @@ import type { EnsureCheckoutReference } from './SimplifiedCheckout';
 type Props = {
   amountUsd: number;
   ripio?: SimplifiedRipioMethod;
+  mode?: 'deposit' | 'purchase';
   ensureReference?: EnsureCheckoutReference;
   onFunded?: () => void;
 };
 
-export function RipioCheckoutPanel({ amountUsd, ripio, ensureReference, onFunded }: Props) {
+export function RipioCheckoutPanel({ amountUsd, ripio, mode = 'purchase', ensureReference, onFunded }: Props) {
   const t = useTranslation();
   const sc = t.simplifiedCheckout;
   const [loading, setLoading] = useState(true);
@@ -89,7 +90,9 @@ export function RipioCheckoutPanel({ amountUsd, ripio, ensureReference, onFunded
         <p className="mt-1 text-xs text-terminal-muted">{sc.ripioPanelHint}</p>
         <p className="mt-2 text-lg font-bold text-terminal-primary">{localLabel}</p>
         <p className="mt-0.5 text-[11px] text-terminal-muted">
-          {sc.treasuryReceivesFace.replace('{amount}', faceUsdc.toFixed(2))}
+          {mode === 'deposit'
+            ? sc.walletReceivesUsdc.replace('{amount}', faceUsdc.toFixed(2))
+            : sc.treasuryReceivesFace.replace('{amount}', faceUsdc.toFixed(2))}
         </p>
       </div>
 

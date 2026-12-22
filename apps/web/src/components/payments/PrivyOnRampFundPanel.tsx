@@ -17,9 +17,14 @@ export type PrivyOnRampFundPanelProps = {
   metadata: Record<string, unknown> | null | undefined;
   amountUsd: number;
   stablecoinNetwork?: string;
+  /**
+   * `fund_wallet` — buy USDC into the Sanova Privy wallet and stop.
+   * `pay` — buy USDC then send to treasury / vault (purchase).
+   */
+  intent?: 'fund_wallet' | 'pay';
   /** When set, USDC is deposited into ERC-4626 vault(s) instead of treasury transfer. */
   vaultDeposits?: VaultDepositLine[];
-  onFunded?: (txHash: `0x${string}`) => void | Promise<void>;
+  onFunded?: (txHash: `0x${string}` | undefined) => void | Promise<void>;
   onError?: (message: string) => void;
 };
 
@@ -38,6 +43,7 @@ export function PrivyOnRampFundPanel({
   metadata,
   amountUsd,
   stablecoinNetwork = 'BASE',
+  intent = 'pay',
   vaultDeposits,
   onFunded,
   onError
@@ -49,7 +55,8 @@ export function PrivyOnRampFundPanel({
   const { depositToVaults } = usePrivyVaultDeposit();
   const [busy, setBusy] = useState(false);
   const [step, setStep] = useState<'idle' | 'funding' | 'paying' | 'depositing' | 'done'>('idle');
-  const usesVaultDeposit = Boolean(vaultDeposits?.length);
+  const fundWalletOnly = intent === 'fund_wallet';
+  const usesVaultDeposit = !fundWalletOnly && Boolean(vaultDeposits?.length);
 
   const country = useMemo(() => resolveCountry(metadata), [metadata]);
   const fiatSource = useMemo(() => resolvePrivyFiatOnRampSource(country), [country]);
@@ -100,6 +107,12 @@ export function PrivyOnRampFundPanel({
         throw new Error('PRIVY_FUND_INCOMPLETE');
       }
 
+      if (fundWalletOnly) {
+        setStep('done');
+        await onFunded?.(undefined);
+        return;
+      }
+
       setStep(usesVaultDeposit ? 'depositing' : 'paying');
       const txHash = usesVaultDeposit
         ? await depositToVaults({ stablecoinNetwork, deposits: vaultDeposits! })
@@ -125,6 +138,7 @@ export function PrivyOnRampFundPanel({
     fiatAsset,
     fiatSource.assets,
     fund,
+    fundWalletOnly,
     linkPrivyWallet,
     onError,
     onFunded,
@@ -145,18 +159,24 @@ export function PrivyOnRampFundPanel({
 
   return (
     <div className="space-y-3 rounded-lg border border-terminal-primary/30 bg-terminal-primary/10 px-4 py-3 text-sm text-terminal-text">
-      <p className="font-semibold text-terminal-primary">On-ramp Privy (tarjeta / transferencia)</p>
+      <p className="font-semibold text-terminal-primary">
+        {fundWalletOnly ? 'Cargar USDC a tu wallet Sanova' : 'On-ramp Privy (tarjeta / transferencia)'}
+      </p>
       <p className="text-xs text-terminal-muted">
-        {usesVaultDeposit
-          ? `Comprás USDC en Base con ${fiatAsset.toUpperCase()} y canjeamos automáticamente por tokens ERC-4626 en tu wallet.`
-          : `Comprás USDC en Base con ${fiatAsset.toUpperCase()} y enviamos el pago al treasury para acreditar tus shares.`}{' '}
-        Privy enruta automáticamente a Stripe, MoonPay, Coinbase, Bridge u otros proveedores habilitados en tu dashboard.
+        {fundWalletOnly
+          ? `Comprás USDC en Base con ${fiatAsset.toUpperCase()} (tarjeta, Apple Pay u otros). El USDC se acredita en tu wallet Sanova y queda disponible para comprar tokens.`
+          : usesVaultDeposit
+            ? `Comprás USDC en Base con ${fiatAsset.toUpperCase()} y canjeamos automáticamente por tokens ERC-4626 en tu wallet.`
+            : `Comprás USDC en Base con ${fiatAsset.toUpperCase()} y enviamos el pago al treasury para acreditar tus shares.`}{' '}
+        Privy enruta automáticamente a Stripe, MoonPay, Coinbase, Bridge u otros proveedores habilitados.
       </p>
       {step === 'done' ? (
         <p className="text-xs font-medium text-emerald-700">
-          {usesVaultDeposit
-            ? 'Tokens ERC-4626 acreditados en tu wallet. Confirmando…'
-            : 'Pago enviado al treasury. Confirmando…'}
+          {fundWalletOnly
+            ? 'USDC acreditado en tu wallet Sanova. Ya podés usarlo para comprar tokens.'
+            : usesVaultDeposit
+              ? 'Tokens ERC-4626 acreditados en tu wallet. Confirmando…'
+              : 'Pago enviado al treasury. Confirmando…'}
         </p>
       ) : (
         <button
@@ -172,7 +192,9 @@ export function PrivyOnRampFundPanel({
               ? 'Enviando USDC al treasury…'
               : step === 'funding'
                 ? 'Abriendo on-ramp Privy…'
-                : `Pagar ${amountUsd.toFixed(2)} USD con Privy`}
+                : fundWalletOnly
+                  ? `Cargar ${amountUsd.toFixed(2)} USDC a wallet Sanova`
+                  : `Pagar ${amountUsd.toFixed(2)} USD con Privy`}
         </button>
       )}
     </div>

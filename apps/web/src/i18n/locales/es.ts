@@ -1710,7 +1710,8 @@ export const es = {
     tabWithdraw: 'Retirar',
     tabHistory: 'Historial',
     depositTitle: 'Depositar fondos',
-    depositSubtitle: 'Enviá USDC Base a tu wallet Sanova. El saldo se actualiza solo.',
+    depositSubtitle:
+      'Recibí USDC en Base o cargalo con tarjeta, transferencia o billetera virtual. El saldo queda en tu wallet Sanova.',
     receiveUsdcTitle: 'Recibir USDC (Base)',
     receiveUsdcSubtitle:
       'Esta es tu cuenta Sanova. Mandá USDC desde Ripio u otra billetera a esta dirección — no uses la tesorería.',
@@ -1764,7 +1765,7 @@ export const es = {
     methodMercadoPago: 'Mercado Pago',
     methodCoinbase: 'Coinbase',
     hasStablecoin: 'Ya tengo stablecoins',
-    createDeposit: 'Crear depósito',
+    createDeposit: 'Cargar USDC (tarjeta, transferencia o billetera)',
     routeSelected: 'Ruta: {label} · fee ~USD {fee}',
     verifyTitle: 'Verificar depósito USDC',
     verifySubtitle: 'Enviá USDC a treasury y pegá el tx hash para acreditar el saldo.',
@@ -2946,6 +2947,10 @@ export const es = {
     quoteRefreshing: 'Actualizando cotización…',
     totalToPayShort: 'Total a pagar',
     treasuryReceivesFace: 'A tesorería llegan {amount} USDC netos (precio de los tokens). Las comisiones las pagás vos.',
+    walletReceivesUsdc:
+      'Se acreditan {amount} USDC en tu wallet Sanova. Después podés comprar tokens con un toque.',
+    fundWalletBanner:
+      'Cargar USDC a tu wallet Sanova: tarjeta, billetera virtual o transferencia. El USDC queda en tu cuenta Sanova (Base).',
     cardMacroHint:
       'El monto ya está precargado. Completá los datos de la tarjeta en el formulario seguro del banco y volvés acá.',
     cheapestBadge: 'Más barata',

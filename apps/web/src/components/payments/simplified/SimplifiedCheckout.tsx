@@ -268,6 +268,12 @@ export function SimplifiedCheckout({
 
   return (
     <div className={`space-y-4 ${className}`}>
+      {mode === 'deposit' ? (
+        <p className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-[11px] text-terminal-text">
+          {sc.fundWalletBanner}
+        </p>
+      ) : null}
+
       {quoteHint ? (
         <p className="text-[11px] text-terminal-muted">
           {refreshingQuote ? sc.quoteRefreshing : quoteHint}
@@ -336,6 +342,7 @@ export function SimplifiedCheckout({
             <RipioCheckoutPanel
               amountUsd={amountUsd}
               ripio={routes.ripio}
+              mode={mode}
               ensureReference={wrapEnsureReference}
               onFunded={() => handlePaymentSignal(activeReferenceId)}
             />
@@ -346,6 +353,7 @@ export function SimplifiedCheckout({
               card={routes.card}
               referenceId={activeReferenceId ?? referenceId}
               country={routes.country}
+              mode={mode}
               onFunded={() => handlePaymentSignal(activeReferenceId ?? referenceId)}
               onError={onError}
               amountUsd={amountUsd}

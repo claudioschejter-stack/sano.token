@@ -157,7 +157,9 @@ export async function createDepositProviderCheckout(input: OnRampRequest & {
         : { method: 'RIPIO' as const, ripioRail: 'mercado_pago' };
       return createRipioOnRampCheckout({
         ...baseInput,
-        paymentOptionRail: resolved.ripioRail ?? 'mercado_pago'
+        paymentOptionRail: resolved.ripioRail ?? 'mercado_pago',
+        // Platform deposits fund the Sanova wallet, not treasury purchases.
+        creditDestination: baseInput.walletAddress ? 'investor_wallet' : 'treasury'
       });
     }
     case 'PRIVY_ONRAMP':
@@ -165,7 +167,8 @@ export async function createDepositProviderCheckout(input: OnRampRequest & {
     case 'RIPIO':
       return createRipioOnRampCheckout({
         ...baseInput,
-        paymentOptionRail: checkoutRow?.providerRail ?? input.paymentOptionRail
+        paymentOptionRail: checkoutRow?.providerRail ?? input.paymentOptionRail,
+        creditDestination: baseInput.walletAddress ? 'investor_wallet' : 'treasury'
       });
     case 'BRIDGE':
       return createBridgeOnRampCheckout(baseInput);

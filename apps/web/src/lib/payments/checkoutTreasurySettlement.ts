@@ -14,7 +14,11 @@ export type OnRampSettlementInput = {
   expectedAmountUsd: number;
 };
 
-/** Fiat/crypto on-ramps: verificar USDC en treasury Base antes de confirmar. */
+/**
+ * Fiat/crypto on-ramps: verify USDC on-chain before confirming.
+ * Purchases expect Base treasury. Platform deposits that fund the Sanova wallet
+ * verify the investor receive address instead.
+ */
 export async function settleOnRampCheckout(input: OnRampSettlementInput) {
   const txHash = input.treasuryTxnHash?.trim();
   if (!txHash) {
@@ -25,9 +29,39 @@ export async function settleOnRampCheckout(input: OnRampSettlementInput) {
     throw new Error('CHECKOUT_REFERENCE_REQUIRED');
   }
 
+  let expectedRecipient: string | null = null;
+  let settlementMode: 'treasury_first' | 'investor_wallet' = 'treasury_first';
+
+  if (input.reference.kind === 'deposit') {
+    const deposit = await prisma.platformDeposit.findUnique({
+      where: { id: input.reference.depositId },
+      select: { walletAddress: true, metadata: true }
+    });
+    const meta = (deposit?.metadata as Record<string, unknown> | null) ?? {};
+    const providerMeta =
+      meta.provider && typeof meta.provider === 'object'
+        ? (meta.provider as Record<string, unknown>)
+        : meta;
+    const creditDestination =
+      providerMeta.creditDestination === 'investor_wallet' || meta.creditDestination === 'investor_wallet'
+        ? 'investor_wallet'
+        : 'treasury';
+    if (creditDestination === 'investor_wallet') {
+      settlementMode = 'investor_wallet';
+      expectedRecipient =
+        (typeof providerMeta.depositAddress === 'string' && providerMeta.depositAddress) ||
+        deposit?.walletAddress ||
+        null;
+      if (!expectedRecipient) {
+        throw new Error('INVESTOR_WALLET_REQUIRED');
+      }
+    }
+  }
+
   const verification = await verifyTreasuryUsdcReceipt({
     txHash,
-    expectedAmountUsd: input.expectedAmountUsd
+    expectedAmountUsd: input.expectedAmountUsd,
+    expectedRecipient
   });
 
   if (verification.ok === false) {
@@ -36,11 +70,12 @@ export async function settleOnRampCheckout(input: OnRampSettlementInput) {
 
   const enrichedPayload = {
     ...input.payload,
-    settlement: 'treasury_first',
+    settlement: settlementMode,
     treasuryTxnHash: txHash,
     treasuryAmountBaseUnits: verification.amountBaseUnits,
     provider: input.provider,
-    morphoTreasury: true
+    morphoTreasury: settlementMode === 'treasury_first',
+    ...(expectedRecipient ? { investorWallet: expectedRecipient } : {})
   } as Prisma.InputJsonValue;
 
   if (input.reference.kind === 'deposit') {

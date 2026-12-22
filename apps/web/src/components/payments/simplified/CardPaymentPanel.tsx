@@ -12,6 +12,8 @@ type Props = {
   referenceId: string;
   country: string;
   amountUsd: number;
+  /** Deposit = buy USDC into Sanova wallet; purchase = pay treasury for tokens. */
+  mode?: 'deposit' | 'purchase';
   onFunded?: () => void;
   onError?: (message: string) => void;
 };
@@ -30,12 +32,14 @@ export function CardPaymentPanel({
   referenceId,
   country,
   amountUsd,
+  mode = 'purchase',
   onFunded,
   onError
 }: Props) {
   const t = useTranslation();
   const sc = t.simplifiedCheckout;
   const faceUsdc = card.faceUsdc || amountUsd;
+  const fundWalletOnly = mode === 'deposit';
 
   if (!card.configured) {
     return (
@@ -67,7 +71,9 @@ export function CardPaymentPanel({
           USD {card.totalUsd.toFixed(2)}
         </p>
         <p className="mt-0.5 text-[11px] text-terminal-muted">
-          {sc.treasuryReceivesFace.replace('{amount}', faceUsdc.toFixed(2))}
+          {fundWalletOnly
+            ? sc.walletReceivesUsdc.replace('{amount}', faceUsdc.toFixed(2))
+            : sc.treasuryReceivesFace.replace('{amount}', faceUsdc.toFixed(2))}
         </p>
       </div>
 
@@ -96,6 +102,7 @@ export function CardPaymentPanel({
         <PrivyOnRampFundPanel
           metadata={{ country, faceUsdc, buyerPaysUsd: card.totalUsd }}
           amountUsd={card.totalUsd}
+          intent={fundWalletOnly ? 'fund_wallet' : 'pay'}
           onFunded={() => onFunded?.()}
           onError={onError}
         />

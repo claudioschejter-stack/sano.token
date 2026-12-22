@@ -1692,7 +1692,8 @@ export const en = {
     tabWithdraw: "Withdraw",
     tabHistory: "History",
     depositTitle: "Deposit funds",
-    depositSubtitle: "Send USDC on Base to your Sanova wallet. Your balance updates automatically.",
+    depositSubtitle:
+      "Receive USDC on Base, or fund with card, bank transfer, or virtual wallet. Balance stays in your Sanova wallet.",
     receiveUsdcTitle: "Receive USDC (Base)",
     receiveUsdcSubtitle:
       "This is your Sanova account. Send USDC from Ripio or another wallet to this address — do not use the treasury.",
@@ -1748,7 +1749,7 @@ export const en = {
     methodMercadoPago: "Mercado Pago",
     methodCoinbase: "Coinbase",
     hasStablecoin: "I already have stablecoins",
-    createDeposit: "Create deposit",
+    createDeposit: "Fund USDC (card, transfer, or wallet)",
     routeSelected: "Route: {label} · fee ~USD {fee}",
     verifyTitle: "Verify USDC deposit",
     verifySubtitle: "Send USDC to treasury and paste the tx hash to credit your balance.",
@@ -2902,6 +2903,10 @@ export const en = {
     totalToPayShort: "Total to pay",
     treasuryReceivesFace:
       "Treasury receives {amount} USDC net (token face value). Fees are paid by you.",
+    walletReceivesUsdc:
+      "{amount} USDC is credited to your Sanova wallet. Then you can buy tokens in one tap.",
+    fundWalletBanner:
+      "Fund your Sanova wallet with USDC: card, virtual wallet, or bank transfer. USDC lands in your Sanova account on Base.",
     cardMacroHint:
       "The amount is preloaded. Complete your card details on the bank's secure form and come back here.",
     cheapestBadge: "Cheapest",

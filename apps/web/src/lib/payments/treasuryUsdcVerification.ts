@@ -18,15 +18,22 @@ export async function verifyTreasuryUsdcReceipt(input: {
   txHash: string;
   expectedAmountUsd: number;
   expectedPayer?: string | null;
+  /**
+   * When set (e.g. investor Sanova wallet), verify USDC arrived there instead of
+   * the platform treasury. Used by deposit/fund-wallet on-ramps.
+   */
+  expectedRecipient?: string | null;
   networkId?: string | null;
 }): Promise<{ ok: true; amountBaseUnits: string } | { ok: false; error: string }> {
   const network = getStablecoinNetwork(input.networkId ?? 'BASE');
   const rpcUrl = network.rpcUrl;
   const usdcAddress = network.tokenAddress;
+  const recipientOverride = normalizeAddress(input.expectedRecipient);
   const treasuryAddress = network.treasuryAddress;
+  const expectedToRaw = recipientOverride ?? treasuryAddress;
 
-  if (!rpcUrl || !usdcAddress || !treasuryAddress) {
-    return { ok: false, error: 'TREASURY_NOT_CONFIGURED' };
+  if (!rpcUrl || !usdcAddress || !expectedToRaw) {
+    return { ok: false, error: recipientOverride ? 'RECIPIENT_NOT_CONFIGURED' : 'TREASURY_NOT_CONFIGURED' };
   }
 
   const tokenDecimals = network.decimals ?? 6;
@@ -45,7 +52,7 @@ export async function verifyTreasuryUsdcReceipt(input: {
     }
 
     const iface = new ethers.Interface(ERC20_TRANSFER_ABI);
-    const expectedTo = ethers.getAddress(treasuryAddress);
+    const expectedTo = ethers.getAddress(expectedToRaw);
     const expectedFrom = normalizeAddress(input.expectedPayer);
 
     const matchingLog = receipt.logs
