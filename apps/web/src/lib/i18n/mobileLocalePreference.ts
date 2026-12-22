@@ -6,6 +6,15 @@ export const LOCALE_STORAGE_KEY = 'sanova.locale';
 export const LOCALE_PINNED_KEY = 'sanova.locale.pinned';
 export const LOCALE_MANUAL_KEY = 'sanova.locale.manual';
 
+/** Keep SSR (cookie) and client (localStorage) locale in sync for FAQ and marketing pages. */
+export function persistLocaleCookie(locale: Locale): void {
+  if (typeof document === 'undefined') {
+    return;
+  }
+
+  document.cookie = `${LOCALE_STORAGE_KEY}=${encodeURIComponent(locale)}; path=/; max-age=31536000; samesite=lax`;
+}
+
 function readCookieFlag(name: string): boolean {
   if (typeof document === 'undefined') {
     return false;
@@ -57,6 +66,7 @@ export function pinMobileLocale(locale: Locale): void {
 
   window.sessionStorage.setItem(LOCALE_PINNED_KEY, '1');
   window.localStorage.setItem(LOCALE_STORAGE_KEY, locale);
+  persistLocaleCookie(locale);
 }
 
 export function resetMobileLocaleOnSignOut(): void {

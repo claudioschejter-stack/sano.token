@@ -5,10 +5,11 @@ import { verifyCartUsdcPayment } from './cartCheckoutService';
 import { closeStaleOpenCartBatches } from './closeStaleCartBatches';
 import { findPendingUsdcCartPurchase } from './privyInboundUsdcService';
 import { baseRpcUrls, getStablecoinNetwork } from './stablecoinNetworks';
+import { RPC_LOG_CHUNK_BLOCKS } from '../blockchain/rpcLogChunk';
 
 const USDC_TRANSFER_TOPIC = ethers.id('Transfer(address,address,uint256)');
 const DEFAULT_LOOKBACK_BLOCKS = 20_000;
-const RPC_CHUNK = 9_500;
+const RPC_CHUNK = RPC_LOG_CHUNK_BLOCKS;
 
 export type TreasuryPaymentCandidate = {
   txHash: string;

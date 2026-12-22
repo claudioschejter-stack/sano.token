@@ -11,6 +11,7 @@ import {
 import { isMobileDevice } from '../lib/mobile/deviceConfig';
 import {
   LOCALE_STORAGE_KEY,
+  persistLocaleCookie,
   pinMobileLocale,
   readLocaleManualFlag,
   readPinnedMobileLocale,
@@ -83,6 +84,8 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
     if (isMobileDevice() || !window.localStorage.getItem(STORAGE_KEY)) {
       window.localStorage.setItem(STORAGE_KEY, resolved);
     }
+    // Align cookie with client preference so SSR marketing pages (FAQ) match the header.
+    persistLocaleCookie(resolved);
     applyDocumentLocale(resolved);
     setHydrated(true);
   }, []);
@@ -97,6 +100,7 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
       pinMobileLocale(nextLocale);
     } else {
       window.localStorage.setItem(STORAGE_KEY, nextLocale);
+      persistLocaleCookie(nextLocale);
     }
     applyDocumentLocale(nextLocale);
 

@@ -7,6 +7,7 @@ import { readVaultShareDecimals } from '../blockchain/vaultShareUnits';
 import { recordTokenMovement, type TokenMovementKindName } from './tokenMovementLedger';
 import { platformAddressRegistry } from './platformAddressRegistry';
 import { resolveLedgerStartBlock } from './ledgerWatermark';
+import { RPC_LOG_CHUNK_BLOCKS } from '../blockchain/rpcLogChunk';
 
 /**
  * Index lending activity from Morpho's own events.
@@ -17,7 +18,7 @@ import { resolveLedgerStartBlock } from './ledgerWatermark';
  * transfers and simply had no row for the loan that followed.
  */
 
-const RPC_CHUNK = 9_500;
+const RPC_CHUNK = RPC_LOG_CHUNK_BLOCKS;
 const DEFAULT_LOOKBACK = 40_000;
 const MAX_SPAN_BLOCKS = 400_000;
 
@@ -48,7 +49,7 @@ const COLLATERAL_EVENTS = new Set(['SupplyCollateral', 'WithdrawCollateral']);
  * Ask only for the events of our own markets.
  *
  * The query used to have no topics at all, so it requested every log Morpho
- * Blue emitted on Base across 9500 blocks — a contract with more traffic than
+ * Blue emitted on Base across a single RPC log chunk — a contract with more traffic than
  * anything Sanova does. Every chunk came back over the provider's response cap
  * and the run reported the whole span as skipped, which is why no lending
  * movement was ever recorded. Morpho puts the market id in the first indexed

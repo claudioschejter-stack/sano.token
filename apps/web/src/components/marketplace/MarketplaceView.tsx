@@ -88,8 +88,9 @@ export function MarketplaceView({ initialFeed }: MarketplaceViewProps) {
   const isMobilePortal = useMobilePortal();
   const router = useRouter();
   const t = useTranslation();
-  const { data: session } = useSession();
+  const { data: session, status } = useSession();
   const role = session?.user?.role;
+  const isGuest = status !== 'authenticated';
   const capabilities = getMarketplaceCapabilities(role);
   const { checklist } = useAccountStatus();
   const kycStatus = capabilities.useInvestorKycStatus
@@ -150,7 +151,8 @@ export function MarketplaceView({ initialFeed }: MarketplaceViewProps) {
     onStartKyc: handleStartKyc
   };
 
-  if (isMobilePortal) {
+  // Guests browse under LandingHeader chrome — skip the authenticated PWA shell UI.
+  if (isMobilePortal && !isGuest) {
     return <PwaMarketplaceView initialFeed={initialFeed} />;
   }
 

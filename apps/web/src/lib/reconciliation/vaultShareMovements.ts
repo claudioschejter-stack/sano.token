@@ -1,6 +1,7 @@
 import { ethers } from 'ethers';
 import { baseRpcUrls } from '../payments/stablecoinNetworks';
 import { sharesToTokens } from './tokenReconciliationMath';
+import { RPC_LOG_CHUNK_BLOCKS } from '../blockchain/rpcLogChunk';
 
 const TRANSFER_TOPIC = ethers.id('Transfer(address,address,uint256)');
 const ERC20_TOTAL_SUPPLY_ABI = [
@@ -8,7 +9,7 @@ const ERC20_TOTAL_SUPPLY_ABI = [
   'function balanceOf(address account) view returns (uint256)',
   'function decimals() view returns (uint8)'
 ];
-const RPC_CHUNK = 9_500;
+const RPC_CHUNK = RPC_LOG_CHUNK_BLOCKS;
 const DEFAULT_LOOKBACK_BLOCKS = 200_000;
 
 export type VaultShareMovement = {

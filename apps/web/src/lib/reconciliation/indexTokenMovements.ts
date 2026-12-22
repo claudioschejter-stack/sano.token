@@ -7,9 +7,10 @@ import { platformAddressRegistry, type PlatformAddress } from './platformAddress
 import { resolveLedgerStartBlock } from './ledgerWatermark';
 import { attributeMovement, classifyMovement, classifyShareMovement } from './classifyMovement';
 import { readVaultShareDecimals } from '../blockchain/vaultShareUnits';
+import { RPC_LOG_CHUNK_BLOCKS } from '../blockchain/rpcLogChunk';
 
 const TRANSFER_TOPIC = ethers.id('Transfer(address,address,uint256)');
-const RPC_CHUNK = 9_500;
+const RPC_CHUNK = RPC_LOG_CHUNK_BLOCKS;
 const DEFAULT_LOOKBACK = 40_000;
 /** Ceiling on one run, so a long outage cannot produce an unbounded scan. */
 const MAX_SPAN_BLOCKS = 400_000;
