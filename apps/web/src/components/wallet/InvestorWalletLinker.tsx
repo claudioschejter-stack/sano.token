@@ -390,7 +390,6 @@ export function InvestorWalletLinker({
     : walletChangeMode || (!walletGuard.canSignOnChain && !showReplaceWallet);
   const showDashboardCurrentWallet =
     isDashboard && Boolean(walletGuard.linkedWallet) && !walletChangeMode;
-  const showDashboardChangeButton = false;
   const needsLinkedReconnect = walletGuard.isWalletLinked && !walletGuard.isConnected;
   const currentWalletAddress = walletGuard.linkedWallet ?? displayAddress;
 
@@ -414,9 +413,6 @@ export function InvestorWalletLinker({
   const linkedAddressLabel = walletGuard.linkedWallet
     ? `${walletGuard.linkedWallet.slice(0, 6)}…${walletGuard.linkedWallet.slice(-4)}`
     : null;
-
-  const dashboardChangeButtonClass =
-    'flex w-full max-w-none items-center justify-center rounded-lg border border-terminal-border bg-terminal-bg px-4 py-3 text-sm font-semibold text-terminal-text transition hover:border-terminal-primary/50 disabled:opacity-50';
 
   const copyAddress = useCallback(() => {
     if (!currentWalletAddress) return;
