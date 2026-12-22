@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { LandingHeader } from './LandingHeader';
-import { useLocale } from '../../i18n/LocaleProvider';
+import { LocaleProvider, useLocale } from '../../i18n/LocaleProvider';
 import type { Locale } from '../../i18n';
 import { withLocalePrefix } from '../../lib/i18n/localeRouting';
 
@@ -145,11 +145,7 @@ type FaqBodyProps = {
   initialLocale: Locale;
 };
 
-/**
- * Client FAQ body: after hydrate, follows LocaleProvider so header language
- * and accordion copy stay aligned (cookie sync alone is not enough mid-session).
- */
-export function FaqBody({ initialLocale }: FaqBodyProps) {
+function FaqBodyInner({ initialLocale }: FaqBodyProps) {
   const { locale } = useLocale();
   const [mounted, setMounted] = useState(false);
 
@@ -197,5 +193,17 @@ export function FaqBody({ initialLocale }: FaqBodyProps) {
         </div>
       </main>
     </div>
+  );
+}
+
+/**
+ * Nested LocaleProvider seeded with the server cookie locale so header + FAQ
+ * body share the same language on first paint (root provider defaults to `es`).
+ */
+export function FaqBody({ initialLocale }: FaqBodyProps) {
+  return (
+    <LocaleProvider initialLocale={initialLocale}>
+      <FaqBodyInner initialLocale={initialLocale} />
+    </LocaleProvider>
   );
 }

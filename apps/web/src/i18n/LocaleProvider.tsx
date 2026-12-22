@@ -68,8 +68,15 @@ function applyDocumentLocale(locale: Locale) {
   document.documentElement.dir = rtlLocales.includes(locale) ? 'rtl' : 'ltr';
 }
 
-export function LocaleProvider({ children }: { children: ReactNode }) {
-  const [locale, setLocaleState] = useState<Locale>(defaultLocale);
+export function LocaleProvider({
+  children,
+  initialLocale
+}: {
+  children: ReactNode;
+  /** SSR seed so marketing pages (FAQ) match cookie/server locale on first paint. */
+  initialLocale?: Locale;
+}) {
+  const [locale, setLocaleState] = useState<Locale>(initialLocale ?? defaultLocale);
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
