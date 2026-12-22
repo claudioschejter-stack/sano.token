@@ -194,7 +194,7 @@ export const en = {
     home: "Start",
     dashboard: "Account summary",
     panel: "Account summary",
-    marketplace: "Properties",
+    marketplace: "Real estate",
     myAssets: "My Assets",
     investments: "Investments",
     myWallet: "My Wallet",

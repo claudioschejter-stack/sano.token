@@ -114,6 +114,12 @@ const investorNavItems: InvestorNavConfig[] = [
   { href: '/marketplace', icon: ShoppingBag, labelKey: 'marketplace' },
   { href: '/mercado-secundario', icon: ArrowLeftRight, labelKey: 'secondaryMarket' },
   {
+    href: '/dashboard/cash-flow',
+    icon: WalletMinimal,
+    labelKey: 'myWallet',
+    roles: ['INVESTOR', 'TREASURY']
+  },
+  {
     href: '/dashboard/portfolio',
     icon: Building2,
     labelKey: 'myAssets',
@@ -266,7 +272,7 @@ export function AppSidebar() {
 
     return (
       <Link
-        key={item.href}
+        key={`${item.label}-${item.href}`}
         href={item.href}
         onClick={onNavigate}
         className={`flex items-center gap-3 rounded-lg px-3 py-2 transition-colors ${
@@ -290,10 +296,7 @@ export function AppSidebar() {
   const investorItems: NavItem[] = visibleInvestorItems.map((item) => ({
     href: item.href,
     icon: item.icon,
-    label:
-      item.labelKey === 'panel'
-        ? t.adminNav.panel
-        : t.nav[item.labelKey as Exclude<InvestorNavConfig['labelKey'], 'panel'>]
+    label: t.nav[item.labelKey]
   }));
 
   const advisorItems: NavItem[] = visibleAdvisorItems.map((item) => ({
@@ -318,7 +321,7 @@ export function AppSidebar() {
                   ? t.nav.secondaryMarket
                   : item.labelKey === 'myWallet'
                     ? t.nav.myWallet
-                    : t.adminNav.panel
+                    : t.nav.panel
   }));
 
   const primaryNavItems = isAdmin ? adminItems : isAdvisorStaff ? advisorItems : investorItems;

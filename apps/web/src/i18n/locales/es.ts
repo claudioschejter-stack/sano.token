@@ -200,7 +200,7 @@ export const es = {
     home: 'Inicio',
     dashboard: 'Resumen de cuenta',
     panel: 'Resumen de cuenta',
-    marketplace: 'Propiedades',
+    marketplace: 'Inmuebles',
     myAssets: 'Mis Activos',
     investments: 'Inversiones',
     myWallet: 'Mi Cartera',
