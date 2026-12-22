@@ -1997,7 +1997,7 @@ export const en = {
     hidePassword: "Hide password",
     redirecting: "Redirecting…",
     redirectingByRole: "Redirecting according to your role…",
-    signInButton: "Get into",
+    signInButton: "Sign in",
     oauthGoogle: "Continue with Google",
     oauthApple: "Continue with Apple",
     oauthSigningIn: "Redirecting…",
