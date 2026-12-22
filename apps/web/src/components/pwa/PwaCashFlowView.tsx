@@ -1,22 +1,17 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { Banknote, CircleDollarSign, TrendingUp } from 'lucide-react';
 import { translateCashFlowConcept, translateLiquidatedStatus } from '../../i18n/demoLabels';
 import { createIntlFormatters } from '../../i18n/formatters';
 import { useLocale, useTranslation } from '../../i18n/LocaleProvider';
-import { useLinkedWalletGuard } from '../../hooks/useLinkedWalletGuard';
 import { usePortfolioStore } from '../../store/usePortfolioStore';
 import { DashboardSkeleton } from '../dashboard/DashboardSkeleton';
-import { collectionWalletHref } from '../../lib/navigation/collectionWalletPath';
 import { MP_ACCENT } from '../../lib/pwa/mpTheme';
 
 export function PwaCashFlowView() {
   const t = useTranslation();
   const c = t.cashFlow;
-  const router = useRouter();
-  const walletGuard = useLinkedWalletGuard();
   const { intlLocale } = useLocale();
   const { formatUsd, formatDate } = useMemo(() => createIntlFormatters(intlLocale), [intlLocale]);
 
@@ -48,18 +43,6 @@ export function PwaCashFlowView() {
         <p className="mt-1 text-sm text-slate-500">Rentas y movimientos en USDC</p>
       </div>
 
-      {walletGuard.isWalletMismatch ? (
-        <div className="mx-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          <p>{t.wallet.walletMismatch}</p>
-          <button
-            type="button"
-            className="mt-2 font-medium text-[#009EE3] underline underline-offset-2"
-            onClick={() => router.push(collectionWalletHref({ returnTo: '/dashboard/cash-flow' }))}
-          >
-            {t.wallet.changeConnectedWallet}
-          </button>
-        </div>
-      ) : null}
 
       <div className="grid grid-cols-1 gap-3 px-4 sm:grid-cols-3">
         <article className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-100">

@@ -1,8 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { Banknote, CircleDollarSign, Landmark } from 'lucide-react';
+import { Banknote, CheckCircle2, CircleDollarSign, Landmark } from 'lucide-react';
 import {
   translateAssetLabel,
   translateCashFlowConcept,
@@ -10,7 +9,6 @@ import {
 } from '../../../../i18n/demoLabels';
 import { createIntlFormatters } from '../../../../i18n/formatters';
 import { useLocale, useTranslation } from '../../../../i18n/LocaleProvider';
-import { useLinkedWalletGuard } from '../../../../hooks/useLinkedWalletGuard';
 import { usePortfolioStore } from '../../../../store/usePortfolioStore';
 import { DashboardSkeleton } from '../../../../components/dashboard/DashboardSkeleton';
 import { InvestorKpiCard } from '../../../../components/dashboard/investor/InvestorKpiCard';
@@ -19,8 +17,6 @@ import { InvestorSection } from '../../../../components/dashboard/investor/Inves
 import { MorphoRepayPanel } from '../../../../components/dashboard/investor/MorphoRepayPanel';
 import { ProjectYieldPanel } from '../../../../components/dashboard/ProjectYieldPanel';
 import { PlatformWalletView } from '../../../../components/wallet/PlatformWalletView';
-import { CheckCircle2 } from 'lucide-react';
-import { collectionWalletHref } from '../../../../lib/navigation/collectionWalletPath';
 
 import { useMobilePortal } from '../../../../hooks/useMobilePortal';
 import { useLoansPreference } from '../../../../hooks/useLoansPreference';
@@ -30,8 +26,6 @@ export function CashFlowPageClient() {
   const isMobilePortal = useMobilePortal();
   const t = useTranslation();
   const c = t.cashFlow;
-  const router = useRouter();
-  const walletGuard = useLinkedWalletGuard();
   const { loansEnabled } = useLoansPreference();
   const { intlLocale } = useLocale();
   const { formatUsd, formatDate } = useMemo(() => createIntlFormatters(intlLocale), [intlLocale]);
@@ -64,19 +58,6 @@ export function CashFlowPageClient() {
   return (
     <div className="mx-auto max-w-6xl space-y-6 bg-terminal-bg text-terminal-text md:space-y-8">
       <InvestorPageHeader eyebrow={c.eyebrow} title={c.title} subtitle={c.subtitle} />
-
-      {walletGuard.isWalletMismatch ? (
-        <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
-          <p>{t.wallet.walletMismatch}</p>
-          <button
-            type="button"
-            className="mt-2 font-medium text-terminal-primary underline underline-offset-2"
-            onClick={() => router.push(collectionWalletHref({ returnTo: '/dashboard/cash-flow' }))}
-          >
-            {t.wallet.changeConnectedWallet}
-          </button>
-        </div>
-      ) : null}
 
       <article className="rounded-xl border border-terminal-border bg-terminal-card p-4 sm:p-6">
         <PlatformWalletView hideHeader embedded showMarketplaceCta />

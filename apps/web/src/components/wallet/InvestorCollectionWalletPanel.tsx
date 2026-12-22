@@ -56,7 +56,6 @@ export function InvestorCollectionWalletPanel({
       >
         <InvestorWalletLinker
           variant="dashboard"
-          allowReplace
           onError={(message) => setError(message ?? null)}
           onLinked={async () => {
             if (pendingPreference === 'USDC') {

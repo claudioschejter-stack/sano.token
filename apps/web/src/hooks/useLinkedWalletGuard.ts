@@ -25,30 +25,40 @@ export function useLinkedWalletGuard(): LinkedWalletGuard {
 
   const linkedWallet = checklist?.walletLinked ? checklist.walletAddress : null;
   const linkedWalletProvider = checklist?.walletProvider?.trim() || null;
-  const isPrivyLinked = linkedWalletProvider?.toLowerCase().includes('privy') ?? false;
 
   return useMemo(() => {
     const wagmiConnected = address?.trim().toLowerCase() ?? null;
     const privyConnected = privyAddress?.trim().toLowerCase() ?? null;
-    // Privy-linked accounts use the embedded Privy address as source of truth.
-    // Preferring wagmi first caused false mismatches when an extension (Coinbase/
-    // MetaMask) was connected to a different account while Privy matched the link.
-    const connected =
-      isPrivyLinked && privyAuthenticated && privyConnected
-        ? privyConnected
-        : wagmiConnected ?? (privyAuthenticated ? privyConnected : null);
     const linked = linkedWallet?.trim().toLowerCase() ?? null;
+
+    // Platform policy: investor accounts use the Privy embedded wallet only.
+    // Treat as Privy-linked when the provider says so OR the linked address is
+    // the current Privy address (covers legacy rows still labeled Coinbase).
+    const providerSaysPrivy = linkedWalletProvider?.toLowerCase().includes('privy') ?? false;
+    const addressIsPrivy = Boolean(linked && privyConnected && linked === privyConnected);
+    const isPrivyLinked = providerSaysPrivy || addressIsPrivy;
+
+    const connected = isPrivyLinked
+      ? privyConnected ?? linked
+      : wagmiConnected ?? (privyAuthenticated ? privyConnected : null);
+
     const isWalletLinked = Boolean(linked);
-    const effectiveConnected = Boolean(
-      (isPrivyLinked && privyAuthenticated && privyConnected) || wagmiConnected || (privyAuthenticated && privyConnected)
-    );
+    const effectiveConnected = isPrivyLinked
+      ? Boolean(linked || privyConnected)
+      : Boolean(wagmiConnected || (privyAuthenticated && privyConnected));
+
     const isWrongNetwork =
       effectiveConnected && !isPrivyLinked && chainId != null && chainId !== BASE_CHAIN_ID;
-    const isWalletMismatch = Boolean(linked && connected && linked !== connected);
+
+    // Never flag mismatch for Privy platform wallets — browser extensions must not
+    // override the Sanova/Privy address.
+    const isWalletMismatch = isPrivyLinked
+      ? false
+      : Boolean(linked && connected && linked !== connected);
 
     return {
       linkedWallet: linked,
-      linkedWalletProvider,
+      linkedWalletProvider: isPrivyLinked ? 'Privy Wallet' : linkedWalletProvider,
       connectedWallet: connected,
       isConnected: effectiveConnected,
       isWrongNetwork,
@@ -61,7 +71,6 @@ export function useLinkedWalletGuard(): LinkedWalletGuard {
     address,
     chainId,
     isConnected,
-    isPrivyLinked,
     linkedWallet,
     linkedWalletProvider,
     privyAddress,

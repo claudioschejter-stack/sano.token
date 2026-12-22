@@ -9,6 +9,8 @@ import { formatMessage } from '../../i18n';
 import { useTranslation } from '../../i18n/LocaleProvider';
 import { normalizeWalletDisplayName, resolveWalletProviderForLink } from '../../lib/investor/walletDisplayName';
 import { BASE_CHAIN_ID } from '../../lib/web3/config';
+import { usePrivyWalletLink } from '../../hooks/usePrivyWalletLink';
+import { PrivyWalletCheckoutButton } from './PrivyWalletCheckoutButton';
 
 export type InvestorWalletLinkerProps = {
   variant?: 'onboarding' | 'checkout' | 'dashboard';
@@ -64,12 +66,14 @@ export function InvestorWalletLinker({
   const { disconnectAsync } = useDisconnect();
   const { switchChainAsync } = useSwitchChain();
   const { signMessageAsync } = useSignMessage();
+  const { linkPrivyWallet, linking: linkingPrivy } = usePrivyWalletLink();
   const [saving, setSaving] = useState(false);
   const [walletChangeMode, setWalletChangeMode] = useState(false);
   const [copied, setCopied] = useState(false);
   const linkedRef = useRef<string | null>(walletGuard.linkedWallet);
   const syncedRef = useRef(false);
   const userInitiatedConnectRef = useRef(false);
+  const privyProviderRepairRef = useRef(false);
 
   const coinbaseConnector = useMemo(() => pickCoinbaseConnector(connectors), [connectors]);
 
@@ -86,6 +90,32 @@ export function InvestorWalletLinker({
     await refresh({ silent: true });
     await onLinked?.();
   }, [onLinked, refresh, reportError]);
+
+  // Legacy profiles may still store "Coinbase Wallet" while the address is Privy.
+  // Re-link once as Privy so the account stays on the platform wallet forever.
+  useEffect(() => {
+    if (variant !== 'dashboard' || !walletGuard.isPrivyLinked || !walletGuard.isWalletLinked) {
+      return;
+    }
+    const provider = walletGuard.linkedWalletProvider?.toLowerCase() ?? '';
+    if (provider.includes('privy') || privyProviderRepairRef.current || linkingPrivy) {
+      return;
+    }
+    privyProviderRepairRef.current = true;
+    void linkPrivyWallet().then((linked) => {
+      if (linked) {
+        void notifyLinked();
+      }
+    });
+  }, [
+    linkingPrivy,
+    linkPrivyWallet,
+    notifyLinked,
+    variant,
+    walletGuard.isPrivyLinked,
+    walletGuard.isWalletLinked,
+    walletGuard.linkedWalletProvider
+  ]);
 
   const beginWalletChange = useCallback(async () => {
     setWalletChangeMode(true);
@@ -354,18 +384,18 @@ export function InvestorWalletLinker({
     walletGuard.isWalletMismatch &&
     Boolean(address) &&
     Boolean(walletGuard.linkedWallet);
-  // Platform wallets are Privy-only: do not offer Coinbase reconnect/replace on dashboard.
+  // Dashboard is Privy-only: never offer Coinbase connect / replace-wallet UX.
   const showConnectButtons = isDashboard
-    ? (!walletGuard.isPrivyLinked && (walletChangeMode || !walletGuard.isWalletLinked))
+    ? false
     : walletChangeMode || (!walletGuard.canSignOnChain && !showReplaceWallet);
   const showDashboardCurrentWallet =
     isDashboard && Boolean(walletGuard.linkedWallet) && !walletChangeMode;
-  const showDashboardChangeButton = showDashboardCurrentWallet && !walletGuard.isPrivyLinked;
+  const showDashboardChangeButton = false;
   const needsLinkedReconnect = walletGuard.isWalletLinked && !walletGuard.isConnected;
   const currentWalletAddress = walletGuard.linkedWallet ?? displayAddress;
 
   const currentWalletName = useMemo(() => {
-    if (walletGuard.isPrivyLinked || walletGuard.linkedWalletProvider?.toLowerCase().includes('privy')) {
+    if (isDashboard || walletGuard.isPrivyLinked) {
       return 'Privy Wallet';
     }
     const liveName = normalizeWalletDisplayName(
@@ -376,6 +406,7 @@ export function InvestorWalletLinker({
   }, [
     activeConnector?.name,
     isConnected,
+    isDashboard,
     walletGuard.canSignOnChain,
     walletGuard.isPrivyLinked,
     walletGuard.linkedWalletProvider
@@ -485,19 +516,12 @@ export function InvestorWalletLinker({
 
       {dashboardCurrentWalletFrame}
 
-      {showDashboardChangeButton ? (
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => void beginWalletChange()}
-          className={dashboardChangeButtonClass}
-        >
-          {w.changeConnectedWallet}
-        </button>
-      ) : null}
-
-      {isDashboard && walletGuard.isWalletMismatch && !walletChangeMode && !walletGuard.isPrivyLinked ? (
-        <p className="w-full max-w-none text-xs font-medium text-terminal-warning">{w.walletMismatch}</p>
+      {isDashboard && !walletGuard.isWalletLinked ? (
+        <PrivyWalletCheckoutButton
+          onLinked={async () => {
+            await notifyLinked();
+          }}
+        />
       ) : null}
 
       {displayAddress && walletGuard.canSignOnChain && !walletChangeMode && !isDashboard ? (

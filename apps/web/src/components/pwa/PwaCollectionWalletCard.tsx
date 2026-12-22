@@ -103,7 +103,6 @@ export function PwaCollectionWalletCard() {
             <p className="mb-3 text-xs text-slate-500">{cw.subtitle}</p>
             <InvestorWalletLinker
               variant="dashboard"
-              allowReplace
               onError={(message) => setError(message ?? null)}
               onLinked={async () => {
                 if (pendingPreference === 'USDC') {
