@@ -35,7 +35,7 @@ export async function settleOnRampCheckout(input: OnRampSettlementInput) {
   if (input.reference.kind === 'deposit') {
     const deposit = await prisma.platformDeposit.findUnique({
       where: { id: input.reference.depositId },
-      select: { walletAddress: true, metadata: true }
+      select: { payerWalletAddress: true, metadata: true }
     });
     const meta = (deposit?.metadata as Record<string, unknown> | null) ?? {};
     const providerMeta =
@@ -50,7 +50,7 @@ export async function settleOnRampCheckout(input: OnRampSettlementInput) {
       settlementMode = 'investor_wallet';
       expectedRecipient =
         (typeof providerMeta.depositAddress === 'string' && providerMeta.depositAddress) ||
-        deposit?.walletAddress ||
+        deposit?.payerWalletAddress ||
         null;
       if (!expectedRecipient) {
         throw new Error('INVESTOR_WALLET_REQUIRED');
