@@ -1,5 +1,4 @@
 import { getStablecoinNetwork } from './stablecoinNetworks';
-import { resolveMercadoPagoChargeAmount } from './mercadoPagoCharge';
 import { mercadoPagoAccessToken } from './mercadoPagoClient';
 import { isMercadoPagoPixConfigured } from './mercadoPagoPix/config';
 import { getBridgeApiKey } from './bridgeClient';
@@ -7,9 +6,11 @@ import { ripioConfigured } from './ripioClient';
 import { isMacroClickConfigured } from './macroClick/config';
 import { resolveFiatRail } from './fiatRailPolicy';
 import { quoteBaseCryptoCheckoutGasUsd } from './baseUserPaysGasQuote';
+import { isArsFxRateConfigured, resolveArsPerUsd } from './arsFxRate';
+import { fetchLiveUsdArsRate } from './liveUsdArsRate';
 
 // ---------------------------------------------------------------------------
-// FX table (fallback rates; production should use FX_ARS or a per-rail override)
+// FX table (fallback rates; ARS prefers env + live mid-market over this table)
 // ---------------------------------------------------------------------------
 
 const FX_TABLE: Record<string, { currency: string; rate: number }> = {
@@ -41,13 +42,21 @@ const FX_BUFFER_BPS = 20;
 function resolveLocalAmount(
   amountUsd: number,
   country: string,
-  feesBps: number = 0
+  feesBps: number = 0,
+  arsPerUsd?: number
 ): { totalLocal: number; displayCurrency: string; totalUsd: number } {
   const totalUsd = amountUsd * (1 + feesBps / 10_000);
 
   if (country === 'AR') {
-    const mpCharge = resolveMercadoPagoChargeAmount(totalUsd, 'AR');
-    return { totalLocal: mpCharge.amount, displayCurrency: mpCharge.currency, totalUsd };
+    const rate =
+      typeof arsPerUsd === 'number' && Number.isFinite(arsPerUsd) && arsPerUsd > 0
+        ? arsPerUsd
+        : resolveArsPerUsd('MERCADOPAGO_FX_ARS');
+    return {
+      totalLocal: Number((totalUsd * rate).toFixed(2)),
+      displayCurrency: 'ARS',
+      totalUsd
+    };
   }
 
   const fx = FX_TABLE[country.toUpperCase()];
@@ -60,6 +69,21 @@ function resolveLocalAmount(
     displayCurrency: fx.currency,
     totalUsd
   };
+}
+
+/**
+ * Prefer an explicit env FX, then a live mid-market quote, then the static default.
+ * The old path always fell through to ~1050 and understated ARS totals on the menu.
+ */
+async function resolveCheckoutArsPerUsd(): Promise<number> {
+  if (isArsFxRateConfigured('MERCADOPAGO_FX_ARS') || isArsFxRateConfigured()) {
+    return resolveArsPerUsd('MERCADOPAGO_FX_ARS');
+  }
+  const live = await fetchLiveUsdArsRate();
+  if (live) {
+    return live;
+  }
+  return resolveArsPerUsd('MERCADOPAGO_FX_ARS');
 }
 
 
@@ -195,10 +219,11 @@ export async function resolveCheckoutBestRoutes(input: {
   const { amountUsd, country, referenceId } = input;
   const c = country.toUpperCase();
   const treasuryAddress = getStablecoinNetwork('BASE').treasuryAddress;
+  const arsPerUsd = c === 'AR' ? await resolveCheckoutArsPerUsd() : undefined;
 
   // --- Fiat wallet (AR = Mercado Pago, BR = Pix, elsewhere unavailable) ---
   const fiatFeeBps = fiatFeeBpsForCountry(c);
-  const fiatLocal = resolveLocalAmount(amountUsd, c, fiatFeeBps);
+  const fiatLocal = resolveLocalAmount(amountUsd, c, fiatFeeBps, arsPerUsd);
   const fiatWallet: SimplifiedFiatWalletMethod = {
     provider: fiatProviderForCountry(c),
     configured: fiatConfiguredForCountry(c),
@@ -263,7 +288,7 @@ export async function resolveCheckoutBestRoutes(input: {
     bridgeConfigured: bridgeApiConfigured()
   });
   const cardFeeBps = FEES.macro_card + FX_BUFFER_BPS;
-  const cardLocal = resolveLocalAmount(amountUsd, c, cardFeeBps);
+  const cardLocal = resolveLocalAmount(amountUsd, c, cardFeeBps, arsPerUsd);
   const card: SimplifiedCardMethod = {
     provider: 'macro_click',
     configured: cardRail.provider === 'macro_click' && cardRail.configured,
@@ -293,7 +318,7 @@ export async function resolveCheckoutBestRoutes(input: {
    * as a smaller number until you notice they are different currencies. The
    * investor pays in local currency either way.
    */
-  const wireLocal = resolveLocalAmount(amountUsd, c, wireFeeBps);
+  const wireLocal = resolveLocalAmount(amountUsd, c, wireFeeBps, arsPerUsd);
   const wire: SimplifiedWireMethod = {
     provider: useBridgeWire ? 'bridge' : 'macro_click',
     configured: wireRail.configured,
@@ -305,7 +330,7 @@ export async function resolveCheckoutBestRoutes(input: {
   };
 
   const ripioFeeBps = 140;
-  const ripioLocal = resolveLocalAmount(amountUsd, c === 'AR' ? 'AR' : c, ripioFeeBps);
+  const ripioLocal = resolveLocalAmount(amountUsd, c === 'AR' ? 'AR' : c, ripioFeeBps, arsPerUsd);
   const ripio: SimplifiedRipioMethod = {
     configured: c === 'AR' && ripioConfigured(),
     totalUsd: Number(ripioLocal.totalUsd.toFixed(2)),
