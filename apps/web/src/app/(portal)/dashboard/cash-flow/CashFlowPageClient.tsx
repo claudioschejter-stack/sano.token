@@ -48,22 +48,6 @@ export function CashFlowPageClient() {
     void fetchPortfolio();
   }, [fetchPortfolio]);
 
-  useEffect(() => {
-    if (!mounted || !walletGuard.isWalletMismatch) {
-      return;
-    }
-
-    // wagmi/Privy/checklist hydrate independently right after mount, so a
-    // mismatch can appear for a moment before they settle. Requiring it to
-    // stay true for a short window avoids bouncing the page on a false
-    // positive during that window.
-    const timer = window.setTimeout(() => {
-      router.replace(collectionWalletHref({ returnTo: '/dashboard/cash-flow' }));
-    }, 800);
-
-    return () => window.clearTimeout(timer);
-  }, [mounted, router, walletGuard.isWalletMismatch]);
-
   const totalDistributed = useMemo(
     () => cashFlowHistory.reduce((sum, record) => sum + record.amountUsd, 0),
     [cashFlowHistory]
@@ -80,6 +64,19 @@ export function CashFlowPageClient() {
   return (
     <div className="mx-auto max-w-6xl space-y-6 bg-terminal-bg text-terminal-text md:space-y-8">
       <InvestorPageHeader eyebrow={c.eyebrow} title={c.title} subtitle={c.subtitle} />
+
+      {walletGuard.isWalletMismatch ? (
+        <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
+          <p>{t.wallet.walletMismatch}</p>
+          <button
+            type="button"
+            className="mt-2 font-medium text-terminal-primary underline underline-offset-2"
+            onClick={() => router.push(collectionWalletHref({ returnTo: '/dashboard/cash-flow' }))}
+          >
+            {t.wallet.changeConnectedWallet}
+          </button>
+        </div>
+      ) : null}
 
       <article className="rounded-xl border border-terminal-border bg-terminal-card p-4 sm:p-6">
         <PlatformWalletView hideHeader embedded showMarketplaceCta />

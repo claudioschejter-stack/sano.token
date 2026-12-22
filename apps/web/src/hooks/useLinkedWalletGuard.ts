@@ -30,10 +30,18 @@ export function useLinkedWalletGuard(): LinkedWalletGuard {
   return useMemo(() => {
     const wagmiConnected = address?.trim().toLowerCase() ?? null;
     const privyConnected = privyAddress?.trim().toLowerCase() ?? null;
-    const connected = wagmiConnected ?? (isPrivyLinked && privyAuthenticated ? privyConnected : null);
+    // Privy-linked accounts use the embedded Privy address as source of truth.
+    // Preferring wagmi first caused false mismatches when an extension (Coinbase/
+    // MetaMask) was connected to a different account while Privy matched the link.
+    const connected =
+      isPrivyLinked && privyAuthenticated && privyConnected
+        ? privyConnected
+        : wagmiConnected ?? (privyAuthenticated ? privyConnected : null);
     const linked = linkedWallet?.trim().toLowerCase() ?? null;
     const isWalletLinked = Boolean(linked);
-    const effectiveConnected = Boolean(wagmiConnected || (isPrivyLinked && privyAuthenticated && privyConnected));
+    const effectiveConnected = Boolean(
+      (isPrivyLinked && privyAuthenticated && privyConnected) || wagmiConnected || (privyAuthenticated && privyConnected)
+    );
     const isWrongNetwork =
       effectiveConnected && !isPrivyLinked && chainId != null && chainId !== BASE_CHAIN_ID;
     const isWalletMismatch = Boolean(linked && connected && linked !== connected);

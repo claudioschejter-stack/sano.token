@@ -37,13 +37,6 @@ export function PwaCashFlowView() {
     void fetchPortfolio();
   }, [fetchPortfolio]);
 
-  useEffect(() => {
-    if (!mounted || !walletGuard.isWalletMismatch) {
-      return;
-    }
-    router.replace(collectionWalletHref({ returnTo: '/dashboard/cash-flow' }));
-  }, [mounted, router, walletGuard.isWalletMismatch]);
-
   if (!mounted) {
     return <DashboardSkeleton />;
   }
@@ -54,6 +47,19 @@ export function PwaCashFlowView() {
         <h1 className="text-xl font-bold text-slate-900">{c.title}</h1>
         <p className="mt-1 text-sm text-slate-500">Rentas y movimientos en USDC</p>
       </div>
+
+      {walletGuard.isWalletMismatch ? (
+        <div className="mx-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <p>{t.wallet.walletMismatch}</p>
+          <button
+            type="button"
+            className="mt-2 font-medium text-[#009EE3] underline underline-offset-2"
+            onClick={() => router.push(collectionWalletHref({ returnTo: '/dashboard/cash-flow' }))}
+          >
+            {t.wallet.changeConnectedWallet}
+          </button>
+        </div>
+      ) : null}
 
       <div className="grid grid-cols-1 gap-3 px-4 sm:grid-cols-3">
         <article className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-100">
