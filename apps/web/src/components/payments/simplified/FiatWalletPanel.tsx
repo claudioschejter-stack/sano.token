@@ -402,12 +402,15 @@ export function FiatWalletPanel({
         ) : null}
 
         <PaymentFeeBreakdown
-          amountUsd={amountUsd}
+          amountUsd={fiatWallet.faceUsdc || amountUsd}
           totalUsd={fiatWallet.totalUsd}
           feeBps={fiatWallet.feeBps}
+          feeLines={fiatWallet.feeLines}
+          displayCurrency={fiatWallet.displayCurrency}
+          defaultOpen
           providerLabel="Mercado Pago"
           gatewayChargedBy="Mercado Pago"
-          fxChargedBy="Mercado Pago FX"
+          fxChargedBy="On-ramp USDC Base"
         />
       </section>
     );
@@ -554,12 +557,15 @@ export function FiatWalletPanel({
         ) : null}
 
         <PaymentFeeBreakdown
-          amountUsd={amountUsd}
+          amountUsd={fiatWallet.faceUsdc || amountUsd}
           totalUsd={fiatWallet.totalUsd}
           feeBps={fiatWallet.feeBps}
+          feeLines={fiatWallet.feeLines}
+          displayCurrency={fiatWallet.displayCurrency}
+          defaultOpen
           providerLabel="Pix · Mercado Pago"
           gatewayChargedBy="Mercado Pago Pix"
-          fxChargedBy="Mercado Pago FX"
+          fxChargedBy="On-ramp USDC Base"
         />
       </section>
     );

@@ -155,10 +155,13 @@ export function WireTransferPanel({
       </div>
 
       <PaymentFeeBreakdown
-        amountUsd={amountUsd}
+        amountUsd={wire.faceUsdc || amountUsd}
         totalUsd={wire.totalUsd}
+        feeLines={wire.feeLines}
+        displayCurrency={wire.displayCurrency}
+        defaultOpen
         gatewayChargedBy="Bridge"
-        fxChargedBy="Bridge"
+        fxChargedBy="Bridge on-ramp"
       />
 
       {vaError && vaError !== 'SIMULATED_VA' ? (
@@ -313,10 +316,13 @@ function MacroTransferSection({
       </div>
 
       <PaymentFeeBreakdown
-        amountUsd={amountUsd}
+        amountUsd={wire.faceUsdc || amountUsd}
         totalUsd={wire.totalUsd}
+        feeLines={wire.feeLines}
+        displayCurrency={wire.displayCurrency}
+        defaultOpen
         gatewayChargedBy="Banco Macro"
-        fxChargedBy="Banco Macro"
+        fxChargedBy="On-ramp USDC Base"
       />
 
       {error ? (

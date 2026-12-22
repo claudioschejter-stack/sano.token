@@ -150,7 +150,8 @@ export function SimplifiedMethodSelector({ routes, selected, onSelect, loading }
       {
         id: 'card',
         label: sc.card,
-        amount: formatLocalAmount(routes.card.totalLocal, routes.card.displayCurrency),
+        // Card lane always previews all-in costs in USD (card fee + on-ramp).
+        amount: `USD ${Number(routes.card.totalUsd.toFixed(2))}`,
         totalUsd: routes.card.totalUsd,
         Icon: CreditCard,
         color: 'text-violet-400',

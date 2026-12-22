@@ -8,6 +8,12 @@ import { resolveFiatRail } from './fiatRailPolicy';
 import { quoteBaseCryptoCheckoutGasUsd } from './baseUserPaysGasQuote';
 import { isArsFxRateConfigured, resolveArsPerUsd } from './arsFxRate';
 import { fetchLiveUsdArsRate } from './liveUsdArsRate';
+import { investorGasCoverageUsd } from './investorGasCoverage';
+import { isPrivyOnRampConfigured } from './privyOnRampPolicy';
+import {
+  CHECKOUT_QUOTE_TTL_SECONDS,
+  checkoutQuoteExpiresAt
+} from './checkoutQuoteTtl';
 
 // ---------------------------------------------------------------------------
 // FX table (fallback rates; ARS prefers env + live mid-market over this table)
@@ -39,41 +45,124 @@ export const CRYPTO_BASE_GAS_USD = 0.02;
  */
 const FX_BUFFER_BPS = 20;
 
-function resolveLocalAmount(
-  amountUsd: number,
-  country: string,
-  feesBps: number = 0,
-  arsPerUsd?: number
-): { totalLocal: number; displayCurrency: string; totalUsd: number } {
-  const totalUsd = amountUsd * (1 + feesBps / 10_000);
+/**
+ * On-ramp / conversion to USDC on Base (buyer-paid). Applied on top of the
+ * collector fee so treasury still receives the face USDC token price.
+ */
+const ONRAMP_BPS = 80;
 
+/**
+ * Buyer-paid fee table. Totals are grossed up so Sanova treasury receives the
+ * cart face value (e.g. 20 USDC/token) and never less.
+ */
+const FEES = {
+  mercado_pago_wallet: 280,
+  pix_br: 25,
+  ripio_onramp: 140,
+  macro_card: 199,
+  macro_wire: 80,
+  bridge_wire: 80,
+  privy_card: 180
+} as const;
+
+export type CheckoutFeeLineKind =
+  | 'investment'
+  | 'wallet_fee'
+  | 'card_fee'
+  | 'wire_fee'
+  | 'onramp_fee'
+  | 'network_fee'
+  | 'fx_buffer';
+
+export type CheckoutFeeLine = {
+  kind: CheckoutFeeLineKind;
+  /** Amount in the lane display currency (or USDC for crypto). */
+  amount: number;
+  /** Parallel USD / USDC amount for sorting and cheapest comparison. */
+  amountUsd: number;
+  bps: number;
+};
+
+function round2(n: number): number {
+  return Number(n.toFixed(2));
+}
+
+function round6(n: number): number {
+  return Number(n.toFixed(6));
+}
+
+function resolveFxRate(country: string, arsPerUsd?: number): { currency: string; rate: number } {
   if (country === 'AR') {
     const rate =
       typeof arsPerUsd === 'number' && Number.isFinite(arsPerUsd) && arsPerUsd > 0
         ? arsPerUsd
         : resolveArsPerUsd('MERCADOPAGO_FX_ARS');
-    return {
-      totalLocal: Number((totalUsd * rate).toFixed(2)),
-      displayCurrency: 'ARS',
-      totalUsd
-    };
+    return { currency: 'ARS', rate };
   }
-
   const fx = FX_TABLE[country.toUpperCase()];
-  if (!fx) {
-    return { totalLocal: Number(totalUsd.toFixed(2)), displayCurrency: 'USD', totalUsd };
-  }
+  if (!fx) return { currency: 'USD', rate: 1 };
+  return fx;
+}
 
+/**
+ * Gross-up face USDC so after collector + onramp + FX buffer fees the buyer still
+ * funds at least `faceUsdc` into treasury.
+ *
+ * Additive bps: face * (1 + sumBps/10_000). Simple, transparent, never underfunds.
+ */
+export function buyerPaysFromFace(input: {
+  faceUsdc: number;
+  collectorBps?: number;
+  onrampBps?: number;
+  fxBufferBps?: number;
+  extraUsd?: number;
+}): { totalUsd: number; feeBps: number } {
+  const collectorBps = Math.max(0, input.collectorBps ?? 0);
+  const onrampBps = Math.max(0, input.onrampBps ?? 0);
+  const fxBufferBps = Math.max(0, input.fxBufferBps ?? 0);
+  const feeBps = collectorBps + onrampBps + fxBufferBps;
+  const totalUsd = input.faceUsdc * (1 + feeBps / 10_000) + Math.max(0, input.extraUsd ?? 0);
+  return { totalUsd, feeBps };
+}
+
+function toLocal(totalUsd: number, country: string, arsPerUsd?: number): {
+  totalLocal: number;
+  displayCurrency: string;
+} {
+  const fx = resolveFxRate(country, arsPerUsd);
   return {
-    totalLocal: Number((totalUsd * fx.rate).toFixed(2)),
-    displayCurrency: fx.currency,
-    totalUsd
+    totalLocal: round2(totalUsd * fx.rate),
+    displayCurrency: fx.currency
+  };
+}
+
+function feeLineUsd(kind: CheckoutFeeLineKind, amountUsd: number, bps: number): CheckoutFeeLine {
+  return {
+    kind,
+    amount: round6(amountUsd),
+    amountUsd: round6(amountUsd),
+    bps
+  };
+}
+
+function feeLineLocal(
+  kind: CheckoutFeeLineKind,
+  amountUsd: number,
+  bps: number,
+  country: string,
+  arsPerUsd?: number
+): CheckoutFeeLine {
+  const local = toLocal(amountUsd, country, arsPerUsd);
+  return {
+    kind,
+    amount: local.totalLocal,
+    amountUsd: round6(amountUsd),
+    bps
   };
 }
 
 /**
  * Prefer an explicit env FX, then a live mid-market quote, then the static default.
- * The old path always fell through to ~1050 and understated ARS totals on the menu.
  */
 async function resolveCheckoutArsPerUsd(): Promise<number> {
   if (isArsFxRateConfigured('MERCADOPAGO_FX_ARS') || isArsFxRateConfigured()) {
@@ -86,7 +175,6 @@ async function resolveCheckoutArsPerUsd(): Promise<number> {
   return resolveArsPerUsd('MERCADOPAGO_FX_ARS');
 }
 
-
 // ---------------------------------------------------------------------------
 // Public types
 // ---------------------------------------------------------------------------
@@ -94,29 +182,33 @@ async function resolveCheckoutArsPerUsd(): Promise<number> {
 export type SimplifiedFiatWalletMethod = {
   provider: 'mercado_pago' | null;
   configured: boolean;
+  /** Face token value that must land in treasury (never less). */
+  faceUsdc: number;
   totalUsd: number;
   totalLocal: number;
   displayCurrency: string;
   feeBps: number;
-  /** Kept for the hosted flows that still return one; the wallet lane does not. */
+  /** Wallet / collector commission (bps). */
+  walletFeeBps: number;
+  /** On-ramp / conversion to USDC Base (bps). */
+  onrampFeeBps: number;
+  feeLines: CheckoutFeeLine[];
   widgetUrl: string | null;
-  /** MP preference ID to create QR (populated async on client) */
   mpPreferenceId: string | null;
-  /**
-   * Raw QR data string for a static interoperable merchant QR (e.g. MODO / BCRA standard).
-   * Set via FIAT_STATIC_QR_DATA env var. When configured, this is shown as the primary
-   * "Universal QR" that all BCRA-compliant Argentine wallets can scan natively.
-   */
   staticQrData: string | null;
 };
 
 export type SimplifiedCryptoWalletMethod = {
   configured: boolean;
+  faceUsdc: number;
   totalUsd: number;
   displayCurrency: 'USDC';
   feeBps: number;
   /** Live User-pays gas quote (USDC) already included in totalUsd. */
   networkFeeUsd: number;
+  /** Platform delivery / whitelist coverage included in totalUsd. */
+  coverageUsd: number;
+  feeLines: CheckoutFeeLine[];
   /** ISO timestamp of the gas quote (null when fallback constant was used). */
   networkFeeQuotedAt: string | null;
   /** Quote validity window in seconds for the crypto panel countdown. */
@@ -125,12 +217,17 @@ export type SimplifiedCryptoWalletMethod = {
 };
 
 export type SimplifiedCardMethod = {
-  provider: 'privy' | 'mercado_pago_embedded' | 'macro_click';
+  provider: 'privy' | 'macro_click';
   configured: boolean;
+  faceUsdc: number;
+  /** All-in buyer cost in USD (card + on-ramp). Card lane always previews in USD. */
   totalUsd: number;
   totalLocal: number;
-  displayCurrency: string;
+  displayCurrency: 'USD';
   feeBps: number;
+  cardFeeBps: number;
+  onrampFeeBps: number;
+  feeLines: CheckoutFeeLine[];
   widgetUrl: string | null;
   mpPublicKey: string | null;
   mpSandbox: boolean;
@@ -139,58 +236,50 @@ export type SimplifiedCardMethod = {
 export type SimplifiedWireMethod = {
   provider: 'macro_click' | 'bridge';
   configured: boolean;
+  faceUsdc: number;
   totalUsd: number;
   totalLocal: number;
   displayCurrency: string;
   feeBps: number;
+  wireFeeBps: number;
+  onrampFeeBps: number;
+  feeLines: CheckoutFeeLine[];
   widgetUrl: string | null;
 };
 
 export type SimplifiedRipioMethod = {
   configured: boolean;
+  faceUsdc: number;
   totalUsd: number;
   displayCurrency: 'ARS' | 'USD';
   totalLocal: number;
   feeBps: number;
+  walletFeeBps: number;
+  onrampFeeBps: number;
+  feeLines: CheckoutFeeLine[];
 };
 
 export type CheckoutBestRoutes = {
+  /** Cart face value in USDC — what treasury must receive for the tokens. */
+  faceUsdc: number;
   fiatWallet: SimplifiedFiatWalletMethod;
   cryptoWallet: SimplifiedCryptoWalletMethod;
   card: SimplifiedCardMethod;
   wire: SimplifiedWireMethod;
   ripio: SimplifiedRipioMethod;
-  /** Treasury address for USDC Base payments (exposed from server-side env) */
   treasuryAddress: string | null;
   country: string;
-};
-
-// ---------------------------------------------------------------------------
-// Fee table per method/provider (buyer-paid; all-in totals use these + FX buffer)
-// ---------------------------------------------------------------------------
-
-const FEES: Record<string, number> = {
-  mercado_pago_fiat: 280, // AR, ~2.8%
-  pix_br: 25, // Pix BR ~0.25%
-  macro_card: 199, // Macro hosted button, debit/credit
-  macro_wire: 80, // Macro transfer
-  bridge_wire: 80 // Bridge VA ACH/wire developer fee ballpark
+  /** ISO timestamp when this quote was computed. */
+  quotedAt: string;
+  /** ISO timestamp when this quote expires (3 minutes). */
+  quoteExpiresAt: string;
+  quoteTtlSeconds: number;
+  /** Cheapest configured lane id for the selector badge. */
+  cheapestLaneId: 'crypto_wallet' | 'fiat_wallet' | 'ripio' | 'card' | 'wire' | null;
 };
 
 function bridgeApiConfigured(): boolean {
   return Boolean(getBridgeApiKey());
-}
-
-/**
- * Where no collector reaches the country the lane reports itself unavailable.
- * That is the honest answer and also the useful one: a lane that offers itself
- * and fails at the last step costs the investor a checkout, while one that says
- * no up front costs nothing.
- */
-function fiatFeeBpsForCountry(country: string): number {
-  if (country === 'AR') return FEES.mercado_pago_fiat + FX_BUFFER_BPS;
-  if (country === 'BR') return FEES.pix_br + FX_BUFFER_BPS;
-  return FEES.mercado_pago_fiat + FX_BUFFER_BPS;
 }
 
 function fiatConfiguredForCountry(country: string): boolean {
@@ -202,6 +291,19 @@ function fiatConfiguredForCountry(country: string): boolean {
 function fiatProviderForCountry(country: string): 'mercado_pago' | null {
   if (country === 'AR' || country === 'BR') return 'mercado_pago';
   return null;
+}
+
+function pickCheapestLane(routes: Omit<CheckoutBestRoutes, 'cheapestLaneId'>): CheckoutBestRoutes['cheapestLaneId'] {
+  const candidates: Array<{ id: NonNullable<CheckoutBestRoutes['cheapestLaneId']>; total: number; ok: boolean }> = [
+    { id: 'crypto_wallet', total: routes.cryptoWallet.totalUsd, ok: routes.cryptoWallet.configured },
+    { id: 'ripio', total: routes.ripio.totalUsd, ok: routes.ripio.configured },
+    { id: 'fiat_wallet', total: routes.fiatWallet.totalUsd, ok: routes.fiatWallet.configured },
+    { id: 'wire', total: routes.wire.totalUsd, ok: routes.wire.configured },
+    { id: 'card', total: routes.card.totalUsd, ok: routes.card.configured }
+  ];
+  const usable = candidates.filter((row) => row.ok && Number.isFinite(row.total));
+  if (usable.length === 0) return null;
+  return usable.reduce((best, row) => (row.total < best.total ? row : best)).id;
 }
 
 // ---------------------------------------------------------------------------
@@ -216,40 +318,60 @@ export async function resolveCheckoutBestRoutes(input: {
   /** Optional Sanova wallet — improves eth_estimateGas accuracy. */
   payerAddress?: string | null;
 }): Promise<CheckoutBestRoutes> {
-  const { amountUsd, country, referenceId } = input;
-  const c = country.toUpperCase();
+  const faceUsdc = Math.max(0, Number(input.amountUsd) || 0);
+  const c = input.country.toUpperCase();
   const treasuryAddress = getStablecoinNetwork('BASE').treasuryAddress;
   const arsPerUsd = c === 'AR' ? await resolveCheckoutArsPerUsd() : undefined;
+  const quotedAtMs = Date.now();
+  const quotedAt = new Date(quotedAtMs).toISOString();
+  const quoteExpiresAt = new Date(checkoutQuoteExpiresAt(quotedAtMs)).toISOString();
 
-  // --- Fiat wallet (AR = Mercado Pago, BR = Pix, elsewhere unavailable) ---
-  const fiatFeeBps = fiatFeeBpsForCountry(c);
-  const fiatLocal = resolveLocalAmount(amountUsd, c, fiatFeeBps, arsPerUsd);
+  // --- Fiat wallet (AR = Mercado Pago + on-ramp, BR = Pix + on-ramp) ---
+  const walletFeeBps = c === 'BR' ? FEES.pix_br : FEES.mercado_pago_wallet;
+  const fiatOnrampBps = ONRAMP_BPS;
+  const fiatGross = buyerPaysFromFace({
+    faceUsdc,
+    collectorBps: walletFeeBps,
+    onrampBps: fiatOnrampBps,
+    fxBufferBps: FX_BUFFER_BPS
+  });
+  const fiatLocal = toLocal(fiatGross.totalUsd, c, arsPerUsd);
+  const fiatWalletFeeUsd = faceUsdc * (walletFeeBps / 10_000);
+  const fiatOnrampUsd = faceUsdc * (fiatOnrampBps / 10_000);
+  const fiatFxUsd = faceUsdc * (FX_BUFFER_BPS / 10_000);
   const fiatWallet: SimplifiedFiatWalletMethod = {
     provider: fiatProviderForCountry(c),
     configured: fiatConfiguredForCountry(c),
-    totalUsd: Number(fiatLocal.totalUsd.toFixed(2)),
+    faceUsdc,
+    totalUsd: round2(fiatGross.totalUsd),
     totalLocal: fiatLocal.totalLocal,
     displayCurrency: fiatLocal.displayCurrency,
-    feeBps: fiatFeeBps,
+    feeBps: fiatGross.feeBps,
+    walletFeeBps,
+    onrampFeeBps: fiatOnrampBps,
+    feeLines: [
+      feeLineLocal('investment', faceUsdc, 0, c, arsPerUsd),
+      feeLineLocal('wallet_fee', fiatWalletFeeUsd, walletFeeBps, c, arsPerUsd),
+      feeLineLocal('onramp_fee', fiatOnrampUsd, fiatOnrampBps, c, arsPerUsd),
+      feeLineLocal('fx_buffer', fiatFxUsd, FX_BUFFER_BPS, c, arsPerUsd)
+    ],
     widgetUrl: null,
     mpPreferenceId: null,
     staticQrData: process.env.FIAT_STATIC_QR_DATA?.trim() || null
   };
 
-  // --- Crypto wallet: investment + live User-pays gas (USDC on Base) ---
+  // --- Crypto wallet: face + live User-pays gas + delivery coverage ---
   let networkFeeUsd = CRYPTO_BASE_GAS_USD;
   let networkFeeQuotedAt: string | null = null;
   try {
-    // RWA carts usually settle via approve+deposit (vault). Quote the heavier path so
-    // the payable amount never understates User-pays gas vs a single transfer.
     const [transferQuote, vaultQuote] = await Promise.all([
       quoteBaseCryptoCheckoutGasUsd({
-        amountUsd,
+        amountUsd: faceUsdc,
         fromAddress: input.payerAddress,
         path: 'transfer'
       }),
       quoteBaseCryptoCheckoutGasUsd({
-        amountUsd,
+        amountUsd: faceUsdc,
         fromAddress: input.payerAddress,
         path: 'vault'
       })
@@ -261,25 +383,26 @@ export async function resolveCheckoutBestRoutes(input: {
   } catch (error) {
     console.warn('[checkout-methods] live gas quote failed; using fallback', error);
   }
-  const cryptoTotalUsd = Number((amountUsd + networkFeeUsd).toFixed(6));
+  const coverageUsd = investorGasCoverageUsd();
+  const cryptoTotalUsd = round6(faceUsdc + networkFeeUsd + coverageUsd);
   const cryptoWallet: SimplifiedCryptoWalletMethod = {
     configured: Boolean(treasuryAddress),
+    faceUsdc,
     totalUsd: cryptoTotalUsd,
     displayCurrency: 'USDC',
     feeBps: 0,
     networkFeeUsd,
+    coverageUsd,
+    feeLines: [
+      feeLineUsd('investment', faceUsdc, 0),
+      feeLineUsd('network_fee', networkFeeUsd + coverageUsd, 0)
+    ],
     networkFeeQuotedAt,
-    networkFeeQuoteTtlSec: 30,
+    networkFeeQuoteTtlSec: CHECKOUT_QUOTE_TTL_SECONDS,
     stablecoinNetwork: 'BASE'
   };
 
-  /**
-   * Card through Macro, which is the bank the operation already runs on.
-   *
-   * Its hosted button takes debit and credit, settles to the treasury and reports
-   * back by webhook — the same path the transfer lane uses, so one integration
-   * covers both instead of a separate provider per card.
-   */
+  // --- Card: Macro when collecting in-country; otherwise Privy card on-ramp ---
   const macroReady = isMacroClickConfigured();
   const cardRail = resolveFiatRail({
     country: c,
@@ -287,21 +410,39 @@ export async function resolveCheckoutBestRoutes(input: {
     macroConfigured: macroReady,
     bridgeConfigured: bridgeApiConfigured()
   });
-  const cardFeeBps = FEES.macro_card + FX_BUFFER_BPS;
-  const cardLocal = resolveLocalAmount(amountUsd, c, cardFeeBps, arsPerUsd);
+  const privyCardReady = isPrivyOnRampConfigured();
+  const useMacroCard = cardRail.provider === 'macro_click' && cardRail.configured;
+  const usePrivyCard = !useMacroCard && privyCardReady;
+  const cardFeeBps = useMacroCard ? FEES.macro_card : FEES.privy_card;
+  const cardOnrampBps = useMacroCard ? ONRAMP_BPS : ONRAMP_BPS;
+  const cardGross = buyerPaysFromFace({
+    faceUsdc,
+    collectorBps: cardFeeBps,
+    onrampBps: cardOnrampBps,
+    fxBufferBps: FX_BUFFER_BPS
+  });
   const card: SimplifiedCardMethod = {
-    provider: 'macro_click',
-    configured: cardRail.provider === 'macro_click' && cardRail.configured,
-    totalUsd: Number(cardLocal.totalUsd.toFixed(2)),
-    totalLocal: cardLocal.totalLocal,
-    displayCurrency: cardLocal.displayCurrency,
-    feeBps: cardFeeBps,
+    provider: useMacroCard ? 'macro_click' : 'privy',
+    configured: useMacroCard || usePrivyCard,
+    faceUsdc,
+    totalUsd: round2(cardGross.totalUsd),
+    totalLocal: round2(cardGross.totalUsd),
+    displayCurrency: 'USD',
+    feeBps: cardGross.feeBps,
+    cardFeeBps,
+    onrampFeeBps: cardOnrampBps,
+    feeLines: [
+      feeLineUsd('investment', faceUsdc, 0),
+      feeLineUsd('card_fee', faceUsdc * (cardFeeBps / 10_000), cardFeeBps),
+      feeLineUsd('onramp_fee', faceUsdc * (cardOnrampBps / 10_000), cardOnrampBps),
+      feeLineUsd('fx_buffer', faceUsdc * (FX_BUFFER_BPS / 10_000), FX_BUFFER_BPS)
+    ],
     widgetUrl: null,
     mpPublicKey: null,
     mpSandbox: false
   };
 
-  // --- Transfer: Macro where it collects, Bridge virtual account elsewhere ---
+  // --- Transfer: Macro DEBIN (AR) or Bridge VA elsewhere + on-ramp ---
   const wireRail = resolveFiatRail({
     country: c,
     kind: 'transfer',
@@ -309,43 +450,76 @@ export async function resolveCheckoutBestRoutes(input: {
     bridgeConfigured: bridgeApiConfigured()
   });
   const useBridgeWire = wireRail.provider === 'bridge';
-  const wireFeeBps = (useBridgeWire ? FEES.bridge_wire : FEES.macro_wire) + FX_BUFFER_BPS;
-  /**
-   * Quote the transfer in the payer's own currency, like every other lane.
-   *
-   * It used to show USD while the wallet and card lanes showed pesos, so the
-   * cheapest option looked like the most expensive: 20.20 next to 21.294 reads
-   * as a smaller number until you notice they are different currencies. The
-   * investor pays in local currency either way.
-   */
-  const wireLocal = resolveLocalAmount(amountUsd, c, wireFeeBps, arsPerUsd);
+  const wireFeeBps = useBridgeWire ? FEES.bridge_wire : FEES.macro_wire;
+  const wireOnrampBps = ONRAMP_BPS;
+  const wireGross = buyerPaysFromFace({
+    faceUsdc,
+    collectorBps: wireFeeBps,
+    onrampBps: wireOnrampBps,
+    fxBufferBps: FX_BUFFER_BPS
+  });
+  const wireLocal = toLocal(wireGross.totalUsd, c, arsPerUsd);
   const wire: SimplifiedWireMethod = {
     provider: useBridgeWire ? 'bridge' : 'macro_click',
     configured: wireRail.configured,
-    totalUsd: Number(wireLocal.totalUsd.toFixed(2)),
+    faceUsdc,
+    totalUsd: round2(wireGross.totalUsd),
     totalLocal: wireLocal.totalLocal,
     displayCurrency: wireLocal.displayCurrency,
-    feeBps: wireFeeBps,
+    feeBps: wireGross.feeBps,
+    wireFeeBps,
+    onrampFeeBps: wireOnrampBps,
+    feeLines: [
+      feeLineLocal('investment', faceUsdc, 0, c, arsPerUsd),
+      feeLineLocal('wire_fee', faceUsdc * (wireFeeBps / 10_000), wireFeeBps, c, arsPerUsd),
+      feeLineLocal('onramp_fee', faceUsdc * (wireOnrampBps / 10_000), wireOnrampBps, c, arsPerUsd),
+      feeLineLocal('fx_buffer', faceUsdc * (FX_BUFFER_BPS / 10_000), FX_BUFFER_BPS, c, arsPerUsd)
+    ],
     widgetUrl: null
   };
 
-  const ripioFeeBps = 140;
-  const ripioLocal = resolveLocalAmount(amountUsd, c === 'AR' ? 'AR' : c, ripioFeeBps, arsPerUsd);
+  // --- Ripio: AR e-wallet that on-ramps straight to treasury ---
+  const ripioWalletBps = 60;
+  const ripioOnrampBps = FEES.ripio_onramp - ripioWalletBps;
+  const ripioGross = buyerPaysFromFace({
+    faceUsdc,
+    collectorBps: ripioWalletBps,
+    onrampBps: ripioOnrampBps,
+    fxBufferBps: 0
+  });
+  const ripioLocal = toLocal(ripioGross.totalUsd, 'AR', arsPerUsd);
   const ripio: SimplifiedRipioMethod = {
     configured: c === 'AR' && ripioConfigured(),
-    totalUsd: Number(ripioLocal.totalUsd.toFixed(2)),
-    totalLocal: ripioLocal.totalLocal,
+    faceUsdc,
+    totalUsd: round2(ripioGross.totalUsd),
+    totalLocal: c === 'AR' ? ripioLocal.totalLocal : round2(ripioGross.totalUsd),
     displayCurrency: c === 'AR' ? 'ARS' : 'USD',
-    feeBps: ripioFeeBps
+    feeBps: ripioGross.feeBps,
+    walletFeeBps: ripioWalletBps,
+    onrampFeeBps: ripioOnrampBps,
+    feeLines: [
+      feeLineLocal('investment', faceUsdc, 0, 'AR', arsPerUsd),
+      feeLineLocal('wallet_fee', faceUsdc * (ripioWalletBps / 10_000), ripioWalletBps, 'AR', arsPerUsd),
+      feeLineLocal('onramp_fee', faceUsdc * (ripioOnrampBps / 10_000), ripioOnrampBps, 'AR', arsPerUsd)
+    ]
   };
 
-  return {
+  const partial = {
+    faceUsdc,
     fiatWallet,
     cryptoWallet,
     card,
     wire,
     ripio,
     treasuryAddress,
-    country: c
+    country: c,
+    quotedAt,
+    quoteExpiresAt,
+    quoteTtlSeconds: CHECKOUT_QUOTE_TTL_SECONDS
+  };
+
+  return {
+    ...partial,
+    cheapestLaneId: pickCheapestLane(partial)
   };
 }

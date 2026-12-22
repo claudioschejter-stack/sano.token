@@ -5,6 +5,7 @@ import { useTranslation } from '../../../i18n/LocaleProvider';
 import type { SimplifiedCardMethod } from '../../../lib/payments/checkoutBestRouteService';
 import { PaymentFeeBreakdown } from './PaymentFeeBreakdown';
 import { MacroClickPayButton } from '../gateway/MacroClickPayButton';
+import { PrivyOnRampFundPanel } from '../PrivyOnRampFundPanel';
 
 type Props = {
   card: SimplifiedCardMethod;
@@ -16,22 +17,25 @@ type Props = {
 };
 
 /**
- * Debit and credit card through Macro's hosted button.
+ * Debit / credit card lane.
  *
- * It replaced an embedded third-party widget. The widget looked nicer — the form
- * lived inside the page and reported completion by postMessage — but it was a
- * second provider to trust with card data, on top of the bank the operation
- * already runs on. Macro collects the card, settles to the treasury and reports
- * back through the same webhook the transfer lane uses, so one integration
- * covers both.
- *
- * The trade-off is that the payer leaves the page for the bank's form and comes
- * back, so completion is confirmed server-side by the webhook rather than by a
- * message from an iframe.
+ * Prefers Macro hosted checkout when credentials are live (local ARS card rail +
+ * Ripio on-ramp to treasury). Falls back to Privy card / Apple Pay on-ramp so the
+ * lane stays available while Macro is being configured. Preview is always in USD
+ * and includes card + on-ramp fees paid by the buyer; treasury still expects the
+ * face token USDC.
  */
-export function CardPaymentPanel({ card, referenceId, amountUsd, onError }: Props) {
+export function CardPaymentPanel({
+  card,
+  referenceId,
+  country,
+  amountUsd,
+  onFunded,
+  onError
+}: Props) {
   const t = useTranslation();
   const sc = t.simplifiedCheckout;
+  const faceUsdc = card.faceUsdc || amountUsd;
 
   if (!card.configured) {
     return (
@@ -49,47 +53,53 @@ export function CardPaymentPanel({ card, referenceId, amountUsd, onError }: Prop
         </div>
         <div>
           <h3 className="text-sm font-semibold text-terminal-text">{sc.cardTitle}</h3>
-          <p className="mt-0.5 text-xs text-terminal-muted">Visa · Mastercard · Débito</p>
+          <p className="mt-0.5 text-xs text-terminal-muted">
+            {card.provider === 'privy' ? sc.cardPrivyHint : 'Visa · Mastercard · Débito'}
+          </p>
         </div>
       </div>
 
       <div className="rounded-xl border border-terminal-border bg-terminal-bg px-4 py-3.5">
         <p className="text-[10px] font-semibold uppercase tracking-widest text-terminal-muted">
-          Total a pagar
+          {sc.totalToPayShort}
         </p>
         <p className="mt-1 text-2xl font-bold text-terminal-text">
-          {card.displayCurrency === 'USD'
-            ? `USD ${card.totalUsd.toFixed(2)}`
-            : new Intl.NumberFormat('es-AR', {
-                style: 'currency',
-                currency: card.displayCurrency
-              }).format(card.totalLocal)}
+          USD {card.totalUsd.toFixed(2)}
         </p>
         <p className="mt-0.5 text-[11px] text-terminal-muted">
-          Recibirás {card.totalUsd.toFixed(2)} USDC en tu cuenta
+          {sc.treasuryReceivesFace.replace('{amount}', faceUsdc.toFixed(2))}
         </p>
       </div>
 
       <PaymentFeeBreakdown
-        amountUsd={amountUsd}
+        amountUsd={faceUsdc}
         totalUsd={card.totalUsd}
-        gatewayChargedBy="Macro"
-        fxChargedBy="Macro"
+        feeLines={card.feeLines}
+        displayCurrency="USD"
+        defaultOpen
+        gatewayChargedBy={card.provider === 'privy' ? 'Privy / Stripe / MoonPay' : 'Macro'}
+        fxChargedBy={card.provider === 'privy' ? 'Privy on-ramp' : 'Ripio on-ramp'}
       />
 
-      <div className="space-y-2">
-        <p className="text-center text-[11px] text-terminal-muted">
-          El monto ya está precargado. Vas a completar los datos de la tarjeta en el formulario
-          seguro del Banco Macro y volvés acá.
-        </p>
-        <MacroClickPayButton
-          referenceId={referenceId}
-          referenceKind="cart"
+      {card.provider === 'macro_click' ? (
+        <div className="space-y-2">
+          <p className="text-center text-[11px] text-terminal-muted">{sc.cardMacroHint}</p>
+          <MacroClickPayButton
+            referenceId={referenceId}
+            referenceKind="cart"
+            amountUsd={card.totalUsd}
+            currency="USD"
+            onError={onError}
+          />
+        </div>
+      ) : (
+        <PrivyOnRampFundPanel
+          metadata={{ country, faceUsdc, buyerPaysUsd: card.totalUsd }}
           amountUsd={card.totalUsd}
-          currency={card.displayCurrency === 'ARS' ? 'ARS' : 'USD'}
+          onFunded={() => onFunded?.()}
           onError={onError}
         />
-      </div>
+      )}
     </section>
   );
 }

@@ -108,10 +108,12 @@ export function SimplifiedCheckout({
 
   const [routes, setRoutes] = useState<CheckoutBestRoutes | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshingQuote, setRefreshingQuote] = useState(false);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [selectedMethod, setSelectedMethod] = useState<SimplifiedMethod | null>(null);
   const [activeReferenceId, setActiveReferenceId] = useState<string | null>(referenceId || null);
   const [paymentDetected, setPaymentDetected] = useState(false);
+  const [quoteSecondsLeft, setQuoteSecondsLeft] = useState<number | null>(null);
   const completedRef = useRef(false);
   const onPayableChangeRef = useRef(onPayableChange);
   onPayableChangeRef.current = onPayableChange;
@@ -122,12 +124,22 @@ export function SimplifiedCheckout({
     enabled: paymentDetected
   });
 
-  const loadRoutes = useCallback(async () => {
-    setLoading(true);
+  const loadRoutes = useCallback(async (opts?: { silent?: boolean }) => {
+    if (opts?.silent) {
+      setRefreshingQuote(true);
+    } else {
+      setLoading(true);
+    }
     setFetchError(null);
     try {
       const data = await fetchRoutes({ amountUsd, referenceId, country, investorName });
       setRoutes(data);
+      const expiresMs = Date.parse(data.quoteExpiresAt);
+      if (Number.isFinite(expiresMs)) {
+        setQuoteSecondsLeft(Math.max(0, Math.ceil((expiresMs - Date.now()) / 1000)));
+      } else {
+        setQuoteSecondsLeft(data.quoteTtlSeconds ?? 180);
+      }
       // Do not auto-open a method — user taps a button to enter that payment submenu.
     } catch (err) {
       const msg = err instanceof Error ? err.message : sc.errorRoutes;
@@ -135,6 +147,7 @@ export function SimplifiedCheckout({
       onError?.(msg);
     } finally {
       setLoading(false);
+      setRefreshingQuote(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [amountUsd, referenceId, country, investorName]);
@@ -142,7 +155,24 @@ export function SimplifiedCheckout({
   useEffect(() => {
     void loadRoutes();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [amountUsd, country]);
+
+  // Locked quote countdown (3 minutes). At 0 the totals refresh; cart hold stays 10 min.
+  useEffect(() => {
+    if (!routes?.quoteExpiresAt || paymentDetected) return;
+    const tick = () => {
+      const expiresMs = Date.parse(routes.quoteExpiresAt);
+      if (!Number.isFinite(expiresMs)) return;
+      const left = Math.max(0, Math.ceil((expiresMs - Date.now()) / 1000));
+      setQuoteSecondsLeft(left);
+      if (left <= 0) {
+        void loadRoutes({ silent: true });
+      }
+    };
+    tick();
+    const id = window.setInterval(tick, 1000);
+    return () => window.clearInterval(id);
+  }, [routes?.quoteExpiresAt, routes?.quotedAt, paymentDetected, loadRoutes]);
 
   useEffect(() => {
     if (!routes || !onPayableChangeRef.current) return;
@@ -231,8 +261,19 @@ export function SimplifiedCheckout({
     failed: sc.settlementFailed
   });
 
+  const quoteHint =
+    quoteSecondsLeft != null
+      ? sc.quoteLockedHint.replace('{seconds}', String(quoteSecondsLeft))
+      : null;
+
   return (
     <div className={`space-y-4 ${className}`}>
+      {quoteHint ? (
+        <p className="text-[11px] text-terminal-muted">
+          {refreshingQuote ? sc.quoteRefreshing : quoteHint}
+        </p>
+      ) : null}
+
       {!selectedMethod ? (
         <SimplifiedMethodSelector
           routes={routes}
@@ -294,6 +335,7 @@ export function SimplifiedCheckout({
           {selectedMethod === 'ripio' ? (
             <RipioCheckoutPanel
               amountUsd={amountUsd}
+              ripio={routes.ripio}
               ensureReference={wrapEnsureReference}
               onFunded={() => handlePaymentSignal(activeReferenceId)}
             />

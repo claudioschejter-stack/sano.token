@@ -1481,9 +1481,11 @@ export function CryptoWalletPanel({
       )}
 
       <PaymentFeeBreakdown
-        amountUsd={investmentUsdc}
+        amountUsd={cryptoWallet.faceUsdc || investmentUsdc}
         totalUsd={amountUsdc}
         feeBps={cryptoWallet.feeBps}
+        feeLines={cryptoWallet.feeLines}
+        displayCurrency="USDC"
         providerLabel="Base USDC"
         networkFeeUsd={includedGasUsdc}
         networkFeeIncluded

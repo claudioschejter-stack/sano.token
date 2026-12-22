@@ -3,21 +3,28 @@
 import { ExternalLink, Loader2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from '../../../i18n/LocaleProvider';
+import type { SimplifiedRipioMethod } from '../../../lib/payments/checkoutBestRouteService';
+import { PaymentFeeBreakdown } from './PaymentFeeBreakdown';
 import type { EnsureCheckoutReference } from './SimplifiedCheckout';
 
 type Props = {
   amountUsd: number;
+  ripio?: SimplifiedRipioMethod;
   ensureReference?: EnsureCheckoutReference;
   onFunded?: () => void;
 };
 
-export function RipioCheckoutPanel({ amountUsd, ensureReference, onFunded }: Props) {
+export function RipioCheckoutPanel({ amountUsd, ripio, ensureReference, onFunded }: Props) {
   const t = useTranslation();
   const sc = t.simplifiedCheckout;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [checkoutUrl, setCheckoutUrl] = useState<string | null>(null);
   const [referenceId, setReferenceId] = useState<string | null>(null);
+
+  const faceUsdc = ripio?.faceUsdc ?? amountUsd;
+  const totalLocal = ripio?.totalLocal ?? amountUsd;
+  const displayCurrency = ripio?.displayCurrency ?? 'USD';
 
   useEffect(() => {
     let cancelled = false;
@@ -70,18 +77,36 @@ export function RipioCheckoutPanel({ amountUsd, ensureReference, onFunded }: Pro
     return () => window.clearInterval(interval);
   }, [onFunded, referenceId]);
 
+  const localLabel =
+    displayCurrency === 'ARS'
+      ? new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' }).format(totalLocal)
+      : `USD ${(ripio?.totalUsd ?? amountUsd).toFixed(2)}`;
+
   return (
     <section className="space-y-4 rounded-xl border border-terminal-border bg-terminal-card p-5">
       <div>
         <h3 className="text-sm font-semibold text-terminal-text">{sc.ripioPanelTitle}</h3>
         <p className="mt-1 text-xs text-terminal-muted">{sc.ripioPanelHint}</p>
-        <p className="mt-2 text-xs font-medium text-terminal-primary">
-          {amountUsd.toFixed(2)} USDC
+        <p className="mt-2 text-lg font-bold text-terminal-primary">{localLabel}</p>
+        <p className="mt-0.5 text-[11px] text-terminal-muted">
+          {sc.treasuryReceivesFace.replace('{amount}', faceUsdc.toFixed(2))}
         </p>
       </div>
 
+      {ripio?.feeLines?.length ? (
+        <PaymentFeeBreakdown
+          amountUsd={faceUsdc}
+          totalUsd={ripio.totalUsd}
+          feeLines={ripio.feeLines}
+          displayCurrency={displayCurrency}
+          defaultOpen
+          gatewayChargedBy="Ripio"
+          fxChargedBy="Ripio on-ramp"
+        />
+      ) : null}
+
       {loading ? (
-        <div className="flex items-center justify-center gap-2 py-4 text-xs text-terminal-muted">
+        <div className="flex items-center gap-2 py-4 text-xs text-terminal-muted">
           <Loader2 size={14} className="animate-spin" />
           {sc.ripioPreparing}
         </div>
