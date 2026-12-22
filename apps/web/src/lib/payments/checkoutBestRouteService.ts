@@ -14,6 +14,8 @@ import {
   CHECKOUT_QUOTE_TTL_SECONDS,
   checkoutQuoteExpiresAt
 } from './checkoutQuoteTtl';
+import { resolveArsChargeForUsdc } from './effectiveArsRate';
+import { createRipioQuoteFetcher } from './ripioArsQuote';
 
 // ---------------------------------------------------------------------------
 // FX table (fallback rates; ARS prefers env + live mid-market over this table)
@@ -161,18 +163,78 @@ function feeLineLocal(
   };
 }
 
+export type CheckoutArsQuoteSource = 'ripio' | 'live' | 'env' | 'static';
+
 /**
- * Prefer an explicit env FX, then a live mid-market quote, then the static default.
+ * Fallback USD→ARS when Ripio's purchase quote is unavailable.
+ * Prefer live mid-market over stale env/static (~1050) so the menu cannot
+ * understate pesos by tens of percent.
  */
-async function resolveCheckoutArsPerUsd(): Promise<number> {
-  if (isArsFxRateConfigured('MERCADOPAGO_FX_ARS') || isArsFxRateConfigured()) {
-    return resolveArsPerUsd('MERCADOPAGO_FX_ARS');
-  }
+async function resolveCheckoutArsPerUsdFallback(): Promise<{
+  rate: number;
+  source: Exclude<CheckoutArsQuoteSource, 'ripio'>;
+}> {
   const live = await fetchLiveUsdArsRate();
   if (live) {
-    return live;
+    return { rate: live, source: 'live' };
   }
-  return resolveArsPerUsd('MERCADOPAGO_FX_ARS');
+  if (isArsFxRateConfigured('MERCADOPAGO_FX_ARS') || isArsFxRateConfigured()) {
+    return { rate: resolveArsPerUsd('MERCADOPAGO_FX_ARS'), source: 'env' };
+  }
+  return { rate: resolveArsPerUsd('MERCADOPAGO_FX_ARS'), source: 'static' };
+}
+
+/**
+ * Pesos the buyer must pay so treasury receives `faceUsdc` after Ripio converts.
+ * This is the same quote path Macro/Ripio checkout uses to charge — not a
+ * mid-market FX table and not the stale 1050 default.
+ */
+async function resolveArUsdcPurchaseQuote(input: {
+  faceUsdc: number;
+  userId?: string | null;
+  userEmail?: string | null;
+  paymentOptionRail?: string | null;
+}): Promise<{
+  arsToCharge: number;
+  effectiveArsPerUsdc: number;
+  source: CheckoutArsQuoteSource;
+  marginPercent: number;
+}> {
+  const email = input.userEmail?.trim();
+  const userId = input.userId?.trim();
+
+  if (ripioConfigured() && email && userId) {
+    try {
+      const decision = await resolveArsChargeForUsdc({
+        targetUsdc: input.faceUsdc,
+        fetchQuote: createRipioQuoteFetcher({
+          userId,
+          userEmail: email,
+          paymentOptionRail: input.paymentOptionRail
+        })
+      });
+      if (decision.source === 'quote' && decision.effectiveArsPerUsdc && decision.arsToCharge > 0) {
+        return {
+          arsToCharge: decision.arsToCharge,
+          effectiveArsPerUsdc: decision.effectiveArsPerUsdc,
+          source: 'ripio',
+          marginPercent: decision.marginPercent
+        };
+      }
+    } catch (error) {
+      console.warn('[checkout-methods] Ripio ARS purchase quote failed; falling back', error);
+    }
+  }
+
+  const fallback = await resolveCheckoutArsPerUsdFallback();
+  const marginPercent = 1.5;
+  const arsToCharge = Math.ceil(input.faceUsdc * fallback.rate * (1 + marginPercent / 100) * 100) / 100;
+  return {
+    arsToCharge,
+    effectiveArsPerUsdc: fallback.rate * (1 + marginPercent / 100),
+    source: fallback.source,
+    marginPercent
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -274,6 +336,10 @@ export type CheckoutBestRoutes = {
   /** ISO timestamp when this quote expires (3 minutes). */
   quoteExpiresAt: string;
   quoteTtlSeconds: number;
+  /** Where ARS totals came from — prefer `ripio` (live purchase quote). */
+  arsQuoteSource: CheckoutArsQuoteSource | null;
+  /** Effective ARS per USDC used for local lanes (Ripio all-in when available). */
+  arsPerUsdc: number | null;
   /** Cheapest configured lane id for the selector badge. */
   cheapestLaneId: 'crypto_wallet' | 'fiat_wallet' | 'ripio' | 'card' | 'wire' | null;
 };
@@ -317,48 +383,116 @@ export async function resolveCheckoutBestRoutes(input: {
   investorName?: string;
   /** Optional Sanova wallet — improves eth_estimateGas accuracy. */
   payerAddress?: string | null;
+  /** Logged-in investor — required for Ripio purchase quotes. */
+  userId?: string | null;
+  userEmail?: string | null;
 }): Promise<CheckoutBestRoutes> {
   const faceUsdc = Math.max(0, Number(input.amountUsd) || 0);
   const c = input.country.toUpperCase();
   const treasuryAddress = getStablecoinNetwork('BASE').treasuryAddress;
-  const arsPerUsd = c === 'AR' ? await resolveCheckoutArsPerUsd() : undefined;
   const quotedAtMs = Date.now();
   const quotedAt = new Date(quotedAtMs).toISOString();
   const quoteExpiresAt = new Date(checkoutQuoteExpiresAt(quotedAtMs)).toISOString();
 
-  // --- Fiat wallet (AR = Mercado Pago + on-ramp, BR = Pix + on-ramp) ---
+  /**
+   * AR pesos come from Ripio's live USDC purchase quote (same path as charge).
+   * That is the only rate that matches what the buyer will actually pay to land
+   * `faceUsdc` in treasury after Ripio fees.
+   */
+  let arsQuoteSource: CheckoutArsQuoteSource | null = null;
+  let arsPerUsdc: number | null = null;
+  let ripioArsToCharge: number | null = null;
+  /** Mid-market ARS for converting local totals into comparable USD (cheapest badge). */
+  let arsMidMarket: number | null = null;
+  if (c === 'AR') {
+    const [purchase, liveMid] = await Promise.all([
+      resolveArUsdcPurchaseQuote({
+        faceUsdc,
+        userId: input.userId,
+        userEmail: input.userEmail,
+        paymentOptionRail: 'bank_transfer'
+      }),
+      fetchLiveUsdArsRate()
+    ]);
+    arsQuoteSource = purchase.source;
+    arsPerUsdc = purchase.effectiveArsPerUsdc;
+    ripioArsToCharge = purchase.arsToCharge;
+    arsMidMarket = liveMid ?? purchase.effectiveArsPerUsdc;
+  }
+
+  const arsPerUsd = arsPerUsdc ?? undefined;
+  const arsToComparableUsd = (arsAmount: number): number =>
+    round2(arsAmount / (arsMidMarket && arsMidMarket > 0 ? arsMidMarket : arsPerUsdc || 1));
+
+  // --- Fiat wallet (AR = Mercado Pago + Ripio on-ramp ARS, BR = Pix + on-ramp) ---
   const walletFeeBps = c === 'BR' ? FEES.pix_br : FEES.mercado_pago_wallet;
-  const fiatOnrampBps = ONRAMP_BPS;
-  const fiatGross = buyerPaysFromFace({
-    faceUsdc,
-    collectorBps: walletFeeBps,
-    onrampBps: fiatOnrampBps,
-    fxBufferBps: FX_BUFFER_BPS
-  });
-  const fiatLocal = toLocal(fiatGross.totalUsd, c, arsPerUsd);
-  const fiatWalletFeeUsd = faceUsdc * (walletFeeBps / 10_000);
-  const fiatOnrampUsd = faceUsdc * (fiatOnrampBps / 10_000);
-  const fiatFxUsd = faceUsdc * (FX_BUFFER_BPS / 10_000);
-  const fiatWallet: SimplifiedFiatWalletMethod = {
-    provider: fiatProviderForCountry(c),
-    configured: fiatConfiguredForCountry(c),
-    faceUsdc,
-    totalUsd: round2(fiatGross.totalUsd),
-    totalLocal: fiatLocal.totalLocal,
-    displayCurrency: fiatLocal.displayCurrency,
-    feeBps: fiatGross.feeBps,
-    walletFeeBps,
-    onrampFeeBps: fiatOnrampBps,
-    feeLines: [
-      feeLineLocal('investment', faceUsdc, 0, c, arsPerUsd),
-      feeLineLocal('wallet_fee', fiatWalletFeeUsd, walletFeeBps, c, arsPerUsd),
-      feeLineLocal('onramp_fee', fiatOnrampUsd, fiatOnrampBps, c, arsPerUsd),
-      feeLineLocal('fx_buffer', fiatFxUsd, FX_BUFFER_BPS, c, arsPerUsd)
-    ],
-    widgetUrl: null,
-    mpPreferenceId: null,
-    staticQrData: process.env.FIAT_STATIC_QR_DATA?.trim() || null
-  };
+  let fiatWallet: SimplifiedFiatWalletMethod;
+  if (c === 'AR' && ripioArsToCharge != null && arsPerUsdc != null) {
+    /**
+     * Ripio ARS already covers on-ramp fees to land face USDC. Gross up for the
+     * Mercado Pago collector fee so after MP takes its cut we still fund Ripio.
+     */
+    const mpGrossArs = Math.ceil(ripioArsToCharge * (1 + walletFeeBps / 10_000) * 100) / 100;
+    const investmentArs = round2(faceUsdc * arsPerUsdc);
+    const onrampArs = round2(Math.max(0, ripioArsToCharge - investmentArs));
+    const walletFeeArs = round2(Math.max(0, mpGrossArs - ripioArsToCharge));
+    fiatWallet = {
+      provider: fiatProviderForCountry(c),
+      configured: fiatConfiguredForCountry(c),
+      faceUsdc,
+      totalUsd: arsToComparableUsd(mpGrossArs),
+      totalLocal: mpGrossArs,
+      displayCurrency: 'ARS',
+      feeBps: walletFeeBps,
+      walletFeeBps,
+      onrampFeeBps: 0,
+      feeLines: [
+        { kind: 'investment', amount: investmentArs, amountUsd: faceUsdc, bps: 0 },
+        { kind: 'onramp_fee', amount: onrampArs, amountUsd: round6(onrampArs / arsPerUsdc), bps: 0 },
+        {
+          kind: 'wallet_fee',
+          amount: walletFeeArs,
+          amountUsd: round6(walletFeeArs / arsPerUsdc),
+          bps: walletFeeBps
+        }
+      ],
+      widgetUrl: null,
+      mpPreferenceId: null,
+      staticQrData: process.env.FIAT_STATIC_QR_DATA?.trim() || null
+    };
+  } else {
+    const fiatOnrampBps = ONRAMP_BPS;
+    const fiatGross = buyerPaysFromFace({
+      faceUsdc,
+      collectorBps: walletFeeBps,
+      onrampBps: fiatOnrampBps,
+      fxBufferBps: FX_BUFFER_BPS
+    });
+    const fiatLocal = toLocal(fiatGross.totalUsd, c, arsPerUsd);
+    const fiatWalletFeeUsd = faceUsdc * (walletFeeBps / 10_000);
+    const fiatOnrampUsd = faceUsdc * (fiatOnrampBps / 10_000);
+    const fiatFxUsd = faceUsdc * (FX_BUFFER_BPS / 10_000);
+    fiatWallet = {
+      provider: fiatProviderForCountry(c),
+      configured: fiatConfiguredForCountry(c),
+      faceUsdc,
+      totalUsd: round2(fiatGross.totalUsd),
+      totalLocal: fiatLocal.totalLocal,
+      displayCurrency: fiatLocal.displayCurrency,
+      feeBps: fiatGross.feeBps,
+      walletFeeBps,
+      onrampFeeBps: fiatOnrampBps,
+      feeLines: [
+        feeLineLocal('investment', faceUsdc, 0, c, arsPerUsd),
+        feeLineLocal('wallet_fee', fiatWalletFeeUsd, walletFeeBps, c, arsPerUsd),
+        feeLineLocal('onramp_fee', fiatOnrampUsd, fiatOnrampBps, c, arsPerUsd),
+        feeLineLocal('fx_buffer', fiatFxUsd, FX_BUFFER_BPS, c, arsPerUsd)
+      ],
+      widgetUrl: null,
+      mpPreferenceId: null,
+      staticQrData: process.env.FIAT_STATIC_QR_DATA?.trim() || null
+    };
+  }
 
   // --- Crypto wallet: face + live User-pays gas + delivery coverage ---
   let networkFeeUsd = CRYPTO_BASE_GAS_USD;
@@ -451,58 +585,108 @@ export async function resolveCheckoutBestRoutes(input: {
   });
   const useBridgeWire = wireRail.provider === 'bridge';
   const wireFeeBps = useBridgeWire ? FEES.bridge_wire : FEES.macro_wire;
-  const wireOnrampBps = ONRAMP_BPS;
-  const wireGross = buyerPaysFromFace({
-    faceUsdc,
-    collectorBps: wireFeeBps,
-    onrampBps: wireOnrampBps,
-    fxBufferBps: FX_BUFFER_BPS
-  });
-  const wireLocal = toLocal(wireGross.totalUsd, c, arsPerUsd);
-  const wire: SimplifiedWireMethod = {
-    provider: useBridgeWire ? 'bridge' : 'macro_click',
-    configured: wireRail.configured,
-    faceUsdc,
-    totalUsd: round2(wireGross.totalUsd),
-    totalLocal: wireLocal.totalLocal,
-    displayCurrency: wireLocal.displayCurrency,
-    feeBps: wireGross.feeBps,
-    wireFeeBps,
-    onrampFeeBps: wireOnrampBps,
-    feeLines: [
-      feeLineLocal('investment', faceUsdc, 0, c, arsPerUsd),
-      feeLineLocal('wire_fee', faceUsdc * (wireFeeBps / 10_000), wireFeeBps, c, arsPerUsd),
-      feeLineLocal('onramp_fee', faceUsdc * (wireOnrampBps / 10_000), wireOnrampBps, c, arsPerUsd),
-      feeLineLocal('fx_buffer', faceUsdc * (FX_BUFFER_BPS / 10_000), FX_BUFFER_BPS, c, arsPerUsd)
-    ],
-    widgetUrl: null
-  };
+  let wire: SimplifiedWireMethod;
+  if (c === 'AR' && !useBridgeWire && ripioArsToCharge != null && arsPerUsdc != null) {
+    const wireGrossArs = Math.ceil(ripioArsToCharge * (1 + wireFeeBps / 10_000) * 100) / 100;
+    const investmentArs = round2(faceUsdc * arsPerUsdc);
+    const onrampArs = round2(Math.max(0, ripioArsToCharge - investmentArs));
+    const wireFeeArs = round2(Math.max(0, wireGrossArs - ripioArsToCharge));
+    wire = {
+      provider: 'macro_click',
+      configured: wireRail.configured,
+      faceUsdc,
+      totalUsd: arsToComparableUsd(wireGrossArs),
+      totalLocal: wireGrossArs,
+      displayCurrency: 'ARS',
+      feeBps: wireFeeBps,
+      wireFeeBps,
+      onrampFeeBps: 0,
+      feeLines: [
+        { kind: 'investment', amount: investmentArs, amountUsd: faceUsdc, bps: 0 },
+        { kind: 'onramp_fee', amount: onrampArs, amountUsd: round6(onrampArs / arsPerUsdc), bps: 0 },
+        {
+          kind: 'wire_fee',
+          amount: wireFeeArs,
+          amountUsd: round6(wireFeeArs / arsPerUsdc),
+          bps: wireFeeBps
+        }
+      ],
+      widgetUrl: null
+    };
+  } else {
+    const wireOnrampBps = ONRAMP_BPS;
+    const wireGross = buyerPaysFromFace({
+      faceUsdc,
+      collectorBps: wireFeeBps,
+      onrampBps: wireOnrampBps,
+      fxBufferBps: FX_BUFFER_BPS
+    });
+    const wireLocal = toLocal(wireGross.totalUsd, c, arsPerUsd);
+    wire = {
+      provider: useBridgeWire ? 'bridge' : 'macro_click',
+      configured: wireRail.configured,
+      faceUsdc,
+      totalUsd: round2(wireGross.totalUsd),
+      totalLocal: wireLocal.totalLocal,
+      displayCurrency: wireLocal.displayCurrency,
+      feeBps: wireGross.feeBps,
+      wireFeeBps,
+      onrampFeeBps: wireOnrampBps,
+      feeLines: [
+        feeLineLocal('investment', faceUsdc, 0, c, arsPerUsd),
+        feeLineLocal('wire_fee', faceUsdc * (wireFeeBps / 10_000), wireFeeBps, c, arsPerUsd),
+        feeLineLocal('onramp_fee', faceUsdc * (wireOnrampBps / 10_000), wireOnrampBps, c, arsPerUsd),
+        feeLineLocal('fx_buffer', faceUsdc * (FX_BUFFER_BPS / 10_000), FX_BUFFER_BPS, c, arsPerUsd)
+      ],
+      widgetUrl: null
+    };
+  }
 
-  // --- Ripio: AR e-wallet that on-ramps straight to treasury ---
-  const ripioWalletBps = 60;
-  const ripioOnrampBps = FEES.ripio_onramp - ripioWalletBps;
-  const ripioGross = buyerPaysFromFace({
-    faceUsdc,
-    collectorBps: ripioWalletBps,
-    onrampBps: ripioOnrampBps,
-    fxBufferBps: 0
-  });
-  const ripioLocal = toLocal(ripioGross.totalUsd, 'AR', arsPerUsd);
-  const ripio: SimplifiedRipioMethod = {
-    configured: c === 'AR' && ripioConfigured(),
-    faceUsdc,
-    totalUsd: round2(ripioGross.totalUsd),
-    totalLocal: c === 'AR' ? ripioLocal.totalLocal : round2(ripioGross.totalUsd),
-    displayCurrency: c === 'AR' ? 'ARS' : 'USD',
-    feeBps: ripioGross.feeBps,
-    walletFeeBps: ripioWalletBps,
-    onrampFeeBps: ripioOnrampBps,
-    feeLines: [
-      feeLineLocal('investment', faceUsdc, 0, 'AR', arsPerUsd),
-      feeLineLocal('wallet_fee', faceUsdc * (ripioWalletBps / 10_000), ripioWalletBps, 'AR', arsPerUsd),
-      feeLineLocal('onramp_fee', faceUsdc * (ripioOnrampBps / 10_000), ripioOnrampBps, 'AR', arsPerUsd)
-    ]
-  };
+  // --- Ripio: AR e-wallet that on-ramps straight to treasury (live Ripio ARS) ---
+  let ripio: SimplifiedRipioMethod;
+  if (c === 'AR' && ripioArsToCharge != null && arsPerUsdc != null) {
+    const investmentArs = round2(faceUsdc * arsPerUsdc);
+    const onrampArs = round2(Math.max(0, ripioArsToCharge - investmentArs));
+    ripio = {
+      configured: ripioConfigured(),
+      faceUsdc,
+      totalUsd: arsToComparableUsd(ripioArsToCharge),
+      totalLocal: ripioArsToCharge,
+      displayCurrency: 'ARS',
+      feeBps: 0,
+      walletFeeBps: 0,
+      onrampFeeBps: 0,
+      feeLines: [
+        { kind: 'investment', amount: investmentArs, amountUsd: faceUsdc, bps: 0 },
+        { kind: 'onramp_fee', amount: onrampArs, amountUsd: round6(onrampArs / arsPerUsdc), bps: 0 }
+      ]
+    };
+  } else {
+    const ripioWalletBps = 60;
+    const ripioOnrampBps = FEES.ripio_onramp - ripioWalletBps;
+    const ripioGross = buyerPaysFromFace({
+      faceUsdc,
+      collectorBps: ripioWalletBps,
+      onrampBps: ripioOnrampBps,
+      fxBufferBps: 0
+    });
+    const ripioLocal = toLocal(ripioGross.totalUsd, 'AR', arsPerUsd);
+    ripio = {
+      configured: c === 'AR' && ripioConfigured(),
+      faceUsdc,
+      totalUsd: round2(ripioGross.totalUsd),
+      totalLocal: c === 'AR' ? ripioLocal.totalLocal : round2(ripioGross.totalUsd),
+      displayCurrency: c === 'AR' ? 'ARS' : 'USD',
+      feeBps: ripioGross.feeBps,
+      walletFeeBps: ripioWalletBps,
+      onrampFeeBps: ripioOnrampBps,
+      feeLines: [
+        feeLineLocal('investment', faceUsdc, 0, 'AR', arsPerUsd),
+        feeLineLocal('wallet_fee', faceUsdc * (ripioWalletBps / 10_000), ripioWalletBps, 'AR', arsPerUsd),
+        feeLineLocal('onramp_fee', faceUsdc * (ripioOnrampBps / 10_000), ripioOnrampBps, 'AR', arsPerUsd)
+      ]
+    };
+  }
 
   const partial = {
     faceUsdc,
@@ -515,7 +699,9 @@ export async function resolveCheckoutBestRoutes(input: {
     country: c,
     quotedAt,
     quoteExpiresAt,
-    quoteTtlSeconds: CHECKOUT_QUOTE_TTL_SECONDS
+    quoteTtlSeconds: CHECKOUT_QUOTE_TTL_SECONDS,
+    arsQuoteSource,
+    arsPerUsdc
   };
 
   return {

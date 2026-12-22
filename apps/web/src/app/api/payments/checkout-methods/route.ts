@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { auth } from '../../../../auth';
 import { resolveCheckoutBestRoutes } from '../../../../lib/payments/checkoutBestRouteService';
 
 export const runtime = 'nodejs';
 
 export async function POST(req: NextRequest) {
   try {
+    const session = await auth();
     const body = (await req.json()) as {
       amountUsd?: unknown;
       country?: unknown;
@@ -44,7 +46,9 @@ export async function POST(req: NextRequest) {
       country,
       referenceId,
       investorName,
-      payerAddress
+      payerAddress,
+      userId: session?.user?.id ?? null,
+      userEmail: session?.user?.email ?? null
     });
 
     return NextResponse.json(routes);

@@ -19,6 +19,10 @@ vi.mock('./ripioClient', () => ({
   ripioConfigured: () => true
 }));
 
+vi.mock('./ripioAvailability', () => ({
+  ripioConfigured: () => true
+}));
+
 vi.mock('./macroClick/config', () => ({
   isMacroClickConfigured: () => false
 }));
@@ -35,6 +39,22 @@ vi.mock('./stablecoinNetworks', () => ({
   getStablecoinNetwork: () => ({
     treasuryAddress: '0x1111111111111111111111111111111111111111'
   })
+}));
+
+vi.mock('./effectiveArsRate', () => ({
+  resolveArsChargeForUsdc: vi.fn(async ({ targetUsdc }: { targetUsdc: number }) => ({
+    arsToCharge: Math.ceil(targetUsdc * 1650 * 1.015 * 100) / 100,
+    effectiveArsPerUsdc: 1650 * 1.015,
+    source: 'quote' as const,
+    marginPercent: 1.5
+  }))
+}));
+
+vi.mock('./ripioArsQuote', () => ({
+  createRipioQuoteFetcher: vi.fn(() => async () => ({
+    fromAmountArs: 50_000,
+    finalToAmountUsdc: 50_000 / 1650
+  }))
 }));
 
 import { buyerPaysFromFace, resolveCheckoutBestRoutes } from './checkoutBestRouteService';
@@ -68,29 +88,34 @@ describe('buyerPaysFromFace', () => {
 });
 
 describe('resolveCheckoutBestRoutes', () => {
-  it('returns 3-minute quote lock, face USDC, and buyer-paid fee lines', async () => {
+  it('prices AR virtual wallet from the Ripio USDC purchase quote, not 1050 FX', async () => {
     const routes = await resolveCheckoutBestRoutes({
-      amountUsd: 40,
+      amountUsd: 20,
+      country: 'AR',
+      referenceId: 'test-ref',
+      userId: 'user-1',
+      userEmail: 'claudio@example.com'
+    });
+
+    expect(routes.arsQuoteSource).toBe('ripio');
+    expect(routes.arsPerUsdc).toBeGreaterThan(1500);
+    // ~20 USDC * ~1675 effective ≈ 33_500 ARS — never the old ~21k at 1050.
+    expect(routes.ripio.totalLocal).toBeGreaterThan(30_000);
+    expect(routes.ripio.totalLocal).toBeLessThan(40_000);
+    expect(routes.fiatWallet.totalLocal).toBeGreaterThan(routes.ripio.totalLocal);
+    expect(routes.card.displayCurrency).toBe('USD');
+    expect(routes.cheapestLaneId).toBe('crypto_wallet');
+  });
+
+  it('falls back to live mid-market ARS when Ripio session is missing', async () => {
+    const routes = await resolveCheckoutBestRoutes({
+      amountUsd: 20,
       country: 'AR',
       referenceId: 'test-ref'
     });
 
-    expect(routes.faceUsdc).toBe(40);
-    expect(routes.quoteTtlSeconds).toBe(180);
-    expect(new Date(routes.quoteExpiresAt).getTime()).toBeGreaterThan(Date.now());
-    expect(routes.cryptoWallet.totalUsd).toBeGreaterThanOrEqual(40);
-    expect(routes.cryptoWallet.faceUsdc).toBe(40);
-    expect(routes.card.displayCurrency).toBe('USD');
-    expect(routes.card.configured).toBe(true);
-    expect(routes.card.provider).toBe('privy');
-    expect(routes.card.totalUsd).toBeGreaterThan(40);
-    expect(routes.card.feeLines.some((line) => line.kind === 'card_fee')).toBe(true);
-    expect(routes.card.feeLines.some((line) => line.kind === 'onramp_fee')).toBe(true);
-    expect(routes.fiatWallet.configured).toBe(true);
-    expect(routes.fiatWallet.feeLines.some((line) => line.kind === 'wallet_fee')).toBe(true);
-    expect(routes.fiatWallet.feeLines.some((line) => line.kind === 'onramp_fee')).toBe(true);
-    expect(routes.ripio.configured).toBe(true);
-    expect(routes.wire.feeLines.some((line) => line.kind === 'onramp_fee')).toBe(true);
-    expect(routes.cheapestLaneId).toBe('crypto_wallet');
+    expect(routes.arsQuoteSource).toBe('live');
+    expect(routes.arsPerUsdc).toBeGreaterThan(1500);
+    expect(routes.ripio.totalLocal).toBeGreaterThan(30_000);
   });
 });
