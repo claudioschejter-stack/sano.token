@@ -9,8 +9,10 @@ import { useAccount, useConnect, useDisconnect, useSwitchChain } from 'wagmi';
 import { formatMessage } from '../../i18n';
 import { useLinkedWalletGuard } from '../../hooks/useLinkedWalletGuard';
 import { useAccountStatus } from '../../hooks/useAccountStatus';
+import { useCartHoldExpiry } from '../../hooks/useCartHoldExpiry';
 import { useLocalCurrency } from '../../hooks/useLocalCurrency';
 import { useLocale, useTranslation } from '../../i18n/LocaleProvider';
+import { CART_HOLD_TTL_MINUTES } from '../../lib/marketplace/cartHoldTtl';
 import type { PaymentMethod } from '@sanova/database';
 import {
   groupDepositPaymentOptions,
@@ -236,9 +238,11 @@ export function CartCheckoutView({ investorName, initialMode = 'purchase' }: Car
   const committedBatch = useCartStore((state) => state.committedBatch);
   const commitBatch = useCartStore((state) => state.commitBatch);
   const settleCommittedBatch = useCartStore((state) => state.settleCommittedBatch);
+  const purgeExpiredHolds = useCartStore((state) => state.purgeExpiredHolds);
   const cartTotalUsd = useCartStore((state) => state.totalUsd());
   const cartItemCount = useCartStore((state) => state.itemCount());
   const reconcileInventory = useCartStore((state) => state.reconcileInventory);
+  const { expiredNotice, dismissExpiredNotice } = useCartHoldExpiry();
 
   /**
    * Ask the server how the last handed-over batch ended.
@@ -257,21 +261,31 @@ export function CartCheckoutView({ investorName, initialMode = 'purchase' }: Car
     void (async () => {
       try {
         const response = await fetch(
-          `/api/marketplace/cart/status?batch=${encodeURIComponent(committedBatch.batchId)}`,
+          `/api/marketplace/cart/status?batchId=${encodeURIComponent(committedBatch.batchId)}`,
           { cache: 'no-store' }
         );
         if (!response.ok || cancelled) return;
         const data = (await response.json()) as {
-          status?: { found?: boolean; allConfirmed?: boolean };
+          status?: {
+            found?: boolean;
+            allConfirmed?: boolean;
+            allTerminalFailed?: boolean;
+            expiresAt?: string | null;
+          };
           allConfirmed?: boolean;
           found?: boolean;
         };
         const confirmed = data.status?.allConfirmed ?? data.allConfirmed ?? false;
         const found = data.status?.found ?? data.found ?? false;
-        // Only a confirmed batch clears anything. An unknown one is left alone:
-        // forgetting it would hide a payment that is still in flight.
+        const terminalFailed = data.status?.allTerminalFailed ?? false;
+        // Confirmed: drop paid lines. Expired/failed: empty the hold so supply
+        // returns to the marketplace and the cart is not left looking unpaid.
         if (!cancelled && found && confirmed) {
           settleCommittedBatch(committedBatch.batchId);
+        } else if (!cancelled && found && terminalFailed) {
+          clearCart();
+        } else if (!cancelled) {
+          purgeExpiredHolds();
         }
       } catch {
         // Leave the cart as it is; the next load asks again.
@@ -281,7 +295,7 @@ export function CartCheckoutView({ investorName, initialMode = 'purchase' }: Car
     return () => {
       cancelled = true;
     };
-  }, [committedBatch, mode, settleCommittedBatch]);
+  }, [clearCart, committedBatch, mode, purgeExpiredHolds, settleCommittedBatch]);
 
   useEffect(() => {
     if (mode !== 'purchase' || items.length === 0) {
@@ -1119,9 +1133,12 @@ export function CartCheckoutView({ investorName, initialMode = 'purchase' }: Car
            * never gets to run its callback, the next load can ask the server how
            * the batch ended instead of leaving a paid item sitting in the cart.
            */
+          const expiresAtIso = data.checkout.paymentIntents?.[0]?.expiresAt;
+          const expiresAtMs = expiresAtIso ? Date.parse(expiresAtIso) : undefined;
           commitBatch(
             data.checkout.batchId,
-            items.map((row) => row.projectId)
+            items.map((row) => row.projectId),
+            Number.isFinite(expiresAtMs) ? expiresAtMs : undefined
           );
           const gatewayMeta = (data.checkout as { gateway?: { providerCheckoutUrl?: string } }).gateway;
           const resolved = {
@@ -1658,12 +1675,29 @@ export function CartCheckoutView({ investorName, initialMode = 'purchase' }: Car
         <div className="px-4 sm:px-6">
           {mode === 'purchase' ? (
             items.length === 0 ? (
-              <p className="rounded-lg border border-terminal-border bg-terminal-bg px-4 py-6 text-sm text-terminal-muted">
-                {c.emptyCart}
-              </p>
+              <div className="space-y-3">
+                {expiredNotice ? (
+                  <p className="rounded-lg border border-terminal-warning/40 bg-terminal-warning/10 px-4 py-3 text-sm text-terminal-warning">
+                    {formatMessage(c.holdExpiredNotice, { minutes: String(CART_HOLD_TTL_MINUTES) })}
+                    <button
+                      type="button"
+                      className="ml-2 underline"
+                      onClick={dismissExpiredNotice}
+                    >
+                      OK
+                    </button>
+                  </p>
+                ) : null}
+                <p className="rounded-lg border border-terminal-border bg-terminal-bg px-4 py-6 text-sm text-terminal-muted">
+                  {c.emptyCart}
+                </p>
+              </div>
             ) : (
               <div className="border-b border-terminal-border py-[2mm]">
                 <p className="text-xs font-semibold uppercase tracking-wide text-terminal-muted">{c.cartSummaryTitle}</p>
+                <p className="mt-1 text-[11px] text-terminal-muted">
+                  {formatMessage(c.holdTtlHint, { minutes: String(CART_HOLD_TTL_MINUTES) })}
+                </p>
                 <div className="mt-[1mm] space-y-[1mm]">
                 {items.map((item) => (
                   <div

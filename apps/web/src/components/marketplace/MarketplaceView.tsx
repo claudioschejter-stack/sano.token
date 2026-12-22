@@ -15,6 +15,7 @@ import { LEGAL_CONTACT_PATH } from '../../lib/legal/legalConfig';
 import { splitMarketplaceListings } from '../../lib/marketplace/splitMarketplaceListings';
 import type { MarketplaceFeed, MarketplaceListing } from '../../types/marketplace';
 import type { SecondaryMarketHolding } from '../../types/secondaryMarket';
+import { useCartHoldExpiry } from '../../hooks/useCartHoldExpiry';
 import { useMobilePortal } from '../../hooks/useMobilePortal';
 import { PwaMarketplaceView } from '../pwa/PwaMarketplaceView';
 import { MarketplaceCartButton } from './MarketplaceCartButton';
@@ -91,6 +92,7 @@ export function MarketplaceView({ initialFeed }: MarketplaceViewProps) {
   const { data: session, status } = useSession();
   const role = session?.user?.role;
   const isGuest = status !== 'authenticated';
+  useCartHoldExpiry();
   const capabilities = getMarketplaceCapabilities(role);
   const { checklist } = useAccountStatus();
   const kycStatus = capabilities.useInvestorKycStatus

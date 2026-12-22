@@ -10,9 +10,14 @@ export type PaymentMethodId =
   | 'RIPIO'
   | 'MERCADO_PAGO';
 
+/**
+ * Checkout reservation window. Defaults to 10 minutes so reserved tokens
+ * return to marketplace supply quickly if the investor abandons payment.
+ * Override with `PAYMENT_ORDER_TTL_MINUTES` (capped at 24h).
+ */
 export function paymentOrderTtlMinutes(): number {
-  const raw = Number(process.env.PAYMENT_ORDER_TTL_MINUTES ?? 30);
-  return Number.isFinite(raw) && raw > 0 ? Math.min(raw, 24 * 60) : 30;
+  const raw = Number(process.env.PAYMENT_ORDER_TTL_MINUTES ?? 10);
+  return Number.isFinite(raw) && raw > 0 ? Math.min(raw, 24 * 60) : 10;
 }
 
 export function stablecoinChainId(): number {

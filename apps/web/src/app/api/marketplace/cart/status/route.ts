@@ -4,6 +4,7 @@ import {
   requireMarketplacePurchaseSession
 } from '../../../../../lib/onboarding/requireInvestorSession';
 import { getCartBatchStatus } from '../../../../../lib/payments/cartCheckoutService';
+import { runThrottledReservationSweep } from '../../../../../lib/payments/throttledReservationSweep';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -22,13 +23,18 @@ export async function GET(request: Request) {
     return investorSessionForbiddenResponse(ctx);
   }
 
-  const batchId = new URL(request.url).searchParams.get('batchId')?.trim();
+  const params = new URL(request.url).searchParams;
+  // Accept legacy `batch=` from older cart clients as well as `batchId=`.
+  const batchId = (params.get('batchId') ?? params.get('batch'))?.trim();
   if (!batchId) {
     return NextResponse.json({ error: 'BATCH_ID_REQUIRED' }, { status: 400 });
   }
 
+  // Opportunistic release of expired reservations while the investor waits.
+  void runThrottledReservationSweep().catch(() => undefined);
+
   const status = await getCartBatchStatus(ctx.userId, batchId, {
-    sync: new URL(request.url).searchParams.get('sync') === '1'
+    sync: params.get('sync') === '1'
   });
   return NextResponse.json({ status });
 }

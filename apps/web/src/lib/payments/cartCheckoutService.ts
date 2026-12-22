@@ -146,9 +146,13 @@ export type CartBatchStatus = {
   found: boolean;
   batchId: string;
   allConfirmed: boolean;
+  /** Every intent is EXPIRED or FAILED — client should empty the cart. */
+  allTerminalFailed: boolean;
   confirmedCount: number;
   totalCount: number;
   paymentIntents: PublicPaymentIntent[];
+  /** Soonest intent expiry (ISO), when still open. */
+  expiresAt: string | null;
 };
 
 export async function getCartBatchStatus(
@@ -167,13 +171,18 @@ export async function getCartBatchStatus(
       found: false,
       batchId,
       allConfirmed: false,
+      allTerminalFailed: false,
       confirmedCount: 0,
       totalCount: 0,
-      paymentIntents: []
+      paymentIntents: [],
+      expiresAt: null
     };
   }
 
   const confirmedCount = intents.filter((row) => row.status === 'CONFIRMED').length;
+  const allTerminalFailed = intents.every(
+    (row) => row.status === 'EXPIRED' || row.status === 'FAILED'
+  );
 
   /**
    * The investor already paid and is watching this endpoint for their tokens,
@@ -184,13 +193,21 @@ export async function getCartBatchStatus(
   const retried = await retryDeliveryForBatch(intents);
   const rows = retried ? await loadCartBatchIntentsAnyStatus(userId, batchId) : intents;
 
+  const openExpiryTimes = rows
+    .filter((row) => row.status === 'REQUIRES_PAYMENT' || row.status === 'PENDING')
+    .map((row) => row.expiresAt.getTime())
+    .filter((ms) => Number.isFinite(ms));
+
   return {
     found: true,
     batchId,
     allConfirmed: confirmedCount === intents.length,
+    allTerminalFailed,
     confirmedCount,
     totalCount: intents.length,
-    paymentIntents: rows.map(serializeIntent)
+    paymentIntents: rows.map(serializeIntent),
+    expiresAt:
+      openExpiryTimes.length > 0 ? new Date(Math.min(...openExpiryTimes)).toISOString() : null
   };
 }
 

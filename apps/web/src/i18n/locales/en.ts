@@ -1469,6 +1469,9 @@ export const en = {
     processing: "Processing…",
     verifying: "Verifying payment…",
     emptyCart: "Your cart is empty. Add projects from the marketplace.",
+    holdExpiredNotice:
+      "Your cart hold expired after {minutes} minutes. Reserved tokens were returned to the marketplace.",
+    holdTtlHint: "Items are held for {minutes} minutes. After that the cart clears automatically.",
     invalidAmount: "Enter a valid deposit amount.",
     noMethodsConfigured: "No automatic payment methods are configured in this environment.",
     itemsBadge: "{count} tokens",

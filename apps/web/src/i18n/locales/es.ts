@@ -1484,6 +1484,10 @@ export const es = {
     processing: 'Procesando…',
     verifying: 'Verificando pago…',
     emptyCart: 'Tu carrito está vacío. Agregá proyectos desde el marketplace.',
+    holdExpiredNotice:
+      'La reserva del carrito venció a los {minutes} minutos. Los tokens volvieron al marketplace.',
+    holdTtlHint:
+      'Los ítems se reservan por {minutes} minutos. Después el carrito se vacía solo.',
     invalidAmount: 'Ingresá un monto de depósito válido.',
     noMethodsConfigured: 'No hay métodos de pago automáticos configurados en este entorno.',
     itemsBadge: '{count} tokens',

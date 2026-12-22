@@ -8,7 +8,7 @@ export const maxDuration = 120;
 
 /**
  * Hourly sweep: return tokens reserved by unpaid checkouts to the marketplace.
- * Reservations expire after `PAYMENT_ORDER_TTL_MINUTES` (default 30), but the
+ * Reservations expire after `PAYMENT_ORDER_TTL_MINUTES` (default 10), but the
  * daily maintenance cron used to be the only thing releasing them.
  */
 export async function GET(request: Request) {
