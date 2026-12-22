@@ -31,7 +31,7 @@ export async function GET(request: Request) {
   }
 
   // Opportunistic release of expired reservations while the investor waits.
-  void runThrottledReservationSweep().catch(() => undefined);
+  runThrottledReservationSweep();
 
   const status = await getCartBatchStatus(ctx.userId, batchId, {
     sync: params.get('sync') === '1'
