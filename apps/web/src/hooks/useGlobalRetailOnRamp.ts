@@ -1,14 +1,14 @@
 'use client';
 
-import { useFundWallet, useFiatOnramp } from '@privy-io/react-auth';
+import { useDepositFunds, useFiatOnramp } from '@privy-io/react-auth';
 import { useCallback } from 'react';
-import { base } from 'viem/chains';
 import { usePrivyEmbeddedWallet } from './usePrivyEmbeddedWallet';
 import { usePrivyWalletLink } from './usePrivyWalletLink';
 import {
   PRIVY_FIAT_ONRAMP_BASE_CHAIN,
   resolvePrivyFiatOnRampSource
 } from '../lib/payments/privyOnRampPolicy';
+import { DEFAULT_BASE_USDC_TOKEN_ADDRESS } from '../lib/payments/stablecoinNetworks';
 
 export type GlobalOnRampProvider = 'stripe' | 'moonpay' | 'coinbase';
 
@@ -24,8 +24,13 @@ function isFundComplete(status: string): boolean {
   return status === 'submitted' || status === 'confirmed' || status === 'success';
 }
 
+function isUserCancelled(message: string): boolean {
+  const lower = message.toLowerCase();
+  return lower.includes('closed') || lower.includes('cancel') || lower.includes('exit');
+}
+
 export function useGlobalRetailOnRamp() {
-  const { fundWallet } = useFundWallet();
+  const { depositFunds } = useDepositFunds();
   const { fund: fiatOnRamp } = useFiatOnramp();
   const { enabled, ready, authenticated, address, ensureReady } = usePrivyEmbeddedWallet();
   const { linkPrivyWallet } = usePrivyWalletLink();
@@ -51,40 +56,54 @@ export function useGlobalRetailOnRamp() {
 
       const preferredProvider = input.preferredProvider ?? 'stripe';
       const fiatSource = resolvePrivyFiatOnRampSource(input.countryCode);
+      const amount = input.amountUsd.toFixed(2);
 
       try {
-        await fundWallet({
-          address: walletAddress,
-          options: {
-            amount: input.amountUsd.toFixed(2),
-            chain: base,
-            asset: 'USDC',
-            defaultFundingMethod: 'card',
-            card: {
-              preferredProvider: preferredProvider === 'coinbase' ? 'coinbase' : 'moonpay'
-            }
+        const depositResult = await depositFunds({
+          destination: {
+            wallet: walletAddress,
+            chain: PRIVY_FIAT_ONRAMP_BASE_CHAIN,
+            asset: DEFAULT_BASE_USDC_TOKEN_ADDRESS
+          },
+          fiat: {
+            source: {
+              assets: fiatSource.assets as Parameters<typeof fiatOnRamp>[0]['source']['assets'],
+              defaultAsset: fiatSource.defaultAsset as Parameters<
+                typeof fiatOnRamp
+              >[0]['source']['defaultAsset']
+            },
+            environment: 'production',
+            defaultAmount: amount,
+            preferredProvider,
+            preferredPaymentMethod: 'CREDIT_DEBIT_CARD'
           }
         });
-        return { provider: 'useFundWallet', status: 'submitted' as const };
-      } catch (legacyError) {
-        const message = legacyError instanceof Error ? legacyError.message : '';
-        if (message.toLowerCase().includes('closed') || message.toLowerCase().includes('cancel')) {
-          throw legacyError;
+        if (depositResult.method === 'fiat' && isFundComplete(depositResult.status)) {
+          return { provider: 'useDepositFunds', status: depositResult.status };
+        }
+      } catch (depositError) {
+        const message = depositError instanceof Error ? depositError.message : '';
+        if (isUserCancelled(message)) {
+          throw depositError;
         }
       }
 
       const fundResult = await fiatOnRamp({
         source: {
           assets: fiatSource.assets as Parameters<typeof fiatOnRamp>[0]['source']['assets'],
-          defaultAsset: fiatSource.defaultAsset as Parameters<typeof fiatOnRamp>[0]['source']['defaultAsset']
+          defaultAsset: fiatSource.defaultAsset as Parameters<
+            typeof fiatOnRamp
+          >[0]['source']['defaultAsset']
         },
         destination: {
-          asset: 'usdc',
+          asset: DEFAULT_BASE_USDC_TOKEN_ADDRESS,
           chain: PRIVY_FIAT_ONRAMP_BASE_CHAIN,
           address: walletAddress
         },
-        defaultAmount: input.amountUsd.toFixed(2),
-        environment: 'production'
+        defaultAmount: amount,
+        environment: 'production',
+        preferredProvider,
+        preferredPaymentMethod: 'CREDIT_DEBIT_CARD'
       });
 
       if (!isFundComplete(fundResult.status)) {
@@ -93,7 +112,7 @@ export function useGlobalRetailOnRamp() {
 
       return { provider: 'useFiatOnramp', status: fundResult.status };
     },
-    [address, authenticated, ensureReady, fiatOnRamp, fundWallet, linkPrivyWallet, enabled, ready]
+    [address, authenticated, depositFunds, ensureReady, fiatOnRamp, linkPrivyWallet, enabled, ready]
   );
 
   return { startOnRamp, privyReady: enabled && ready };

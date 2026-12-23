@@ -81,8 +81,8 @@ export function CardPaymentPanel({
         feeLines={card.feeLines}
         displayCurrency="USD"
         defaultOpen={mode !== 'deposit'}
-        gatewayChargedBy={card.provider === 'privy' ? 'Privy / Stripe / MoonPay' : 'Macro'}
-        fxChargedBy={card.provider === 'privy' ? 'Privy on-ramp' : 'Ripio on-ramp'}
+        gatewayChargedBy={card.provider === 'privy' ? sc.feeBreakdown.chargedByPaymentProcessor : 'Macro'}
+        fxChargedBy={card.provider === 'privy' ? sc.feeBreakdown.chargedByUsdcConversion : sc.feeBreakdown.chargedByFx}
         mode={mode}
       />
 

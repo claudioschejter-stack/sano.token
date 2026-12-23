@@ -1,16 +1,18 @@
 'use client';
 
-import { useFiatOnramp } from '@privy-io/react-auth';
+import { useDepositFunds, useFiatOnramp } from '@privy-io/react-auth';
 import { Loader2 } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import { usePrivyEmbeddedWallet } from '../../hooks/usePrivyEmbeddedWallet';
 import { usePrivyWalletLink } from '../../hooks/usePrivyWalletLink';
 import { usePrivyTreasuryPayment } from '../../hooks/usePrivyTreasuryPayment';
 import { usePrivyVaultDeposit } from '../../hooks/usePrivyVaultDeposit';
+import { useTranslation } from '../../i18n/LocaleProvider';
 import {
   PRIVY_FIAT_ONRAMP_BASE_CHAIN,
   resolvePrivyFiatOnRampSource
 } from '../../lib/payments/privyOnRampPolicy';
+import { DEFAULT_BASE_USDC_TOKEN_ADDRESS } from '../../lib/payments/stablecoinNetworks';
 import type { VaultDepositLine } from '../../lib/web3/vaultDepositPayment';
 
 export type PrivyOnRampFundPanelProps = {
@@ -39,6 +41,11 @@ function isPrivyFundComplete(status: string): boolean {
   return status === 'submitted' || status === 'confirmed';
 }
 
+function isUserCancelled(message: string): boolean {
+  const lower = message.toLowerCase();
+  return lower.includes('closed') || lower.includes('cancel') || lower.includes('exit');
+}
+
 export function PrivyOnRampFundPanel({
   metadata,
   amountUsd,
@@ -48,6 +55,9 @@ export function PrivyOnRampFundPanel({
   onFunded,
   onError
 }: PrivyOnRampFundPanelProps) {
+  const t = useTranslation();
+  const sc = t.simplifiedCheckout;
+  const { depositFunds } = useDepositFunds();
   const { fund } = useFiatOnramp();
   const { enabled, ready, authenticated, address, ensureReady } = usePrivyEmbeddedWallet();
   const { linkPrivyWallet, linking } = usePrivyWalletLink();
@@ -88,22 +98,65 @@ export function PrivyOnRampFundPanel({
         walletAddress = await ensureReady();
         await linkPrivyWallet();
       }
+      if (!walletAddress) {
+        throw new Error('PRIVY_WALLET_REQUIRED');
+      }
 
-      const fundResult = await fund({
-        source: {
-          assets: fiatSource.assets as Parameters<typeof fund>[0]['source']['assets'],
-          defaultAsset: fiatAsset as Parameters<typeof fund>[0]['source']['defaultAsset']
-        },
-        destination: {
-          asset: 'usdc',
-          chain: PRIVY_FIAT_ONRAMP_BASE_CHAIN,
-          address: walletAddress
-        },
-        defaultAmount: amountUsd.toFixed(2),
-        environment: 'production'
-      });
+      const amount = amountUsd.toFixed(2);
+      const sourceAssets = fiatSource.assets as Parameters<typeof fund>[0]['source']['assets'];
+      const defaultAsset = fiatAsset as Parameters<typeof fund>[0]['source']['defaultAsset'];
 
-      if (!isPrivyFundComplete(fundResult.status)) {
+      // Prefer Stripe card form (no MoonPay account login). If Stripe has no
+      // quote for this country/amount, Privy falls back to other enabled rails.
+      let fundStatus: string | null = null;
+      try {
+        const depositResult = await depositFunds({
+          destination: {
+            wallet: walletAddress,
+            chain: PRIVY_FIAT_ONRAMP_BASE_CHAIN,
+            asset: DEFAULT_BASE_USDC_TOKEN_ADDRESS
+          },
+          fiat: {
+            source: {
+              assets: sourceAssets,
+              defaultAsset
+            },
+            environment: 'production',
+            defaultAmount: amount,
+            preferredProvider: 'stripe',
+            preferredPaymentMethod: 'CREDIT_DEBIT_CARD'
+          }
+        });
+        if (depositResult.method === 'fiat') {
+          fundStatus = depositResult.status;
+        }
+      } catch (depositError) {
+        const message = depositError instanceof Error ? depositError.message : '';
+        if (isUserCancelled(message)) {
+          throw depositError;
+        }
+      }
+
+      if (!fundStatus || !isPrivyFundComplete(fundStatus)) {
+        const fundResult = await fund({
+          source: {
+            assets: sourceAssets,
+            defaultAsset
+          },
+          destination: {
+            asset: DEFAULT_BASE_USDC_TOKEN_ADDRESS,
+            chain: PRIVY_FIAT_ONRAMP_BASE_CHAIN,
+            address: walletAddress
+          },
+          defaultAmount: amount,
+          environment: 'production',
+          preferredProvider: 'stripe',
+          preferredPaymentMethod: 'CREDIT_DEBIT_CARD'
+        });
+        fundStatus = fundResult.status;
+      }
+
+      if (!fundStatus || !isPrivyFundComplete(fundStatus)) {
         throw new Error('PRIVY_FUND_INCOMPLETE');
       }
 
@@ -121,7 +174,7 @@ export function PrivyOnRampFundPanel({
       await onFunded?.(txHash);
     } catch (fundError) {
       const message = fundError instanceof Error ? fundError.message : 'PRIVY_FUND_FAILED';
-      if (!message.toLowerCase().includes('closed') && !message.toLowerCase().includes('cancel')) {
+      if (!isUserCancelled(message)) {
         onError?.(message);
       }
       setStep('idle');
@@ -132,6 +185,7 @@ export function PrivyOnRampFundPanel({
     address,
     amountUsd,
     authenticated,
+    depositFunds,
     depositToVaults,
     enabled,
     ensureReady,
@@ -150,33 +204,28 @@ export function PrivyOnRampFundPanel({
   ]);
 
   if (!enabled) {
-    return (
-      <p className="text-xs text-terminal-warning">
-        Configurá NEXT_PUBLIC_PRIVY_APP_ID para habilitar el on-ramp Privy.
-      </p>
-    );
+    return <p className="text-xs text-terminal-warning">{sc.cardOnRampNotConfigured}</p>;
   }
 
   return (
     <div className="space-y-3 rounded-lg border border-terminal-primary/30 bg-terminal-primary/10 px-4 py-3 text-sm text-terminal-text">
       <p className="font-semibold text-terminal-primary">
-        {fundWalletOnly ? 'Cargar USDC a tu wallet Sanova' : 'On-ramp Privy (tarjeta / transferencia)'}
+        {fundWalletOnly ? sc.cardOnRampFundTitle : sc.cardOnRampPayTitle}
       </p>
       <p className="text-xs text-terminal-muted">
         {fundWalletOnly
-          ? `Comprás USDC en Base con ${fiatAsset.toUpperCase()} (tarjeta, Apple Pay u otros). El USDC se acredita en tu wallet Sanova y queda disponible para comprar tokens.`
+          ? sc.cardOnRampFundBody
           : usesVaultDeposit
-            ? `Comprás USDC en Base con ${fiatAsset.toUpperCase()} y canjeamos automáticamente por tokens ERC-4626 en tu wallet.`
-            : `Comprás USDC en Base con ${fiatAsset.toUpperCase()} y enviamos el pago al treasury para acreditar tus shares.`}{' '}
-        Privy enruta automáticamente a Stripe, MoonPay, Coinbase, Bridge u otros proveedores habilitados.
+            ? sc.cardOnRampVaultBody
+            : sc.cardOnRampPayBody}
       </p>
       {step === 'done' ? (
         <p className="text-xs font-medium text-emerald-700">
           {fundWalletOnly
-            ? 'USDC acreditado en tu wallet Sanova. Ya podés usarlo para comprar tokens.'
+            ? sc.cardOnRampFundDone
             : usesVaultDeposit
-              ? 'Tokens ERC-4626 acreditados en tu wallet. Confirmando…'
-              : 'Pago enviado al treasury. Confirmando…'}
+              ? sc.cardOnRampVaultDone
+              : sc.cardOnRampPayDone}
         </p>
       ) : (
         <button
@@ -187,14 +236,14 @@ export function PrivyOnRampFundPanel({
         >
           {busy || linking ? <Loader2 size={16} className="animate-spin" aria-hidden /> : null}
           {step === 'depositing'
-            ? 'Canjeando USDC por tokens ERC-4626…'
+            ? sc.cardOnRampExchanging
             : step === 'paying'
-              ? 'Enviando USDC al treasury…'
+              ? sc.cardOnRampSending
               : step === 'funding'
-                ? 'Abriendo on-ramp Privy…'
+                ? sc.cardOnRampOpening
                 : fundWalletOnly
-                  ? `Cargar ${amountUsd.toFixed(2)} USDC a wallet Sanova`
-                  : `Pagar ${amountUsd.toFixed(2)} USD con Privy`}
+                  ? sc.cardOnRampFundCta.replace('{amount}', amountUsd.toFixed(2))
+                  : sc.cardOnRampPayCta.replace('{amount}', amountUsd.toFixed(2))}
         </button>
       )}
     </div>
