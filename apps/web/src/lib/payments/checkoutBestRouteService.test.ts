@@ -15,6 +15,14 @@ vi.mock('./mercadoPagoClient', () => ({
   mercadoPagoAccessToken: () => 'mp-test'
 }));
 
+vi.mock('./mercadoPagoQr/config', () => ({
+  isMercadoPagoQrConfigured: () => true
+}));
+
+vi.mock('./mercadoPagoPix/config', () => ({
+  isMercadoPagoPixConfigured: () => true
+}));
+
 vi.mock('./ripioClient', () => ({
   ripioConfigured: () => true
 }));
