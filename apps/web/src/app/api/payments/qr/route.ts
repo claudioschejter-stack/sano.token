@@ -58,6 +58,11 @@ export async function POST(request: Request) {
     return NextResponse.json({ order }, { status: 201 });
   } catch (error) {
     const mapped = mapMercadoPagoQrServiceError(error);
-    return NextResponse.json({ error: mapped.code }, { status: mapped.status });
+    const detail = error instanceof Error ? error.message.slice(0, 300) : 'unknown';
+    console.error('[payments/qr] create failed', mapped.code, detail);
+    return NextResponse.json(
+      { error: mapped.code, detail: process.env.NODE_ENV === 'production' ? undefined : detail },
+      { status: mapped.status }
+    );
   }
 }

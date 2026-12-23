@@ -23,11 +23,17 @@ type MpPos = {
 };
 
 type MpPosSearch = {
+  data?: MpPos[];
   results?: MpPos[];
   paging?: { total?: number };
 };
 
-async function mpRequest<T>(path: string, init?: RequestInit): Promise<T> {
+type MpStoreSearch = {
+  results?: MpStore[];
+  paging?: { total?: number };
+};
+
+async function mpRequest<T>(path: string, init?: RequestInit): Promise<{ status: number; body: T; raw: string }> {
   const accessToken = mercadoPagoAccessToken();
   if (!accessToken) {
     throw new Error('MP_ACCESS_TOKEN_NOT_CONFIGURED');
@@ -42,30 +48,50 @@ async function mpRequest<T>(path: string, init?: RequestInit): Promise<T> {
     }
   });
 
-  const text = await response.text();
+  const raw = await response.text();
+  let body = {} as T;
+  if (raw) {
+    try {
+      body = JSON.parse(raw) as T;
+    } catch {
+      body = {} as T;
+    }
+  }
+
   if (!response.ok) {
-    throw new Error(`MP_POS_SETUP_${response.status}:${text.slice(0, 400)}`);
+    throw new Error(`MP_POS_SETUP_${response.status}:${raw.slice(0, 400)}`);
   }
-  if (!text) {
-    return {} as T;
-  }
-  return JSON.parse(text) as T;
+
+  return { status: response.status, body, raw };
 }
 
 async function resolveCollectorUserId(): Promise<string> {
   const me = await mpRequest<MpUserMe>('/users/me');
-  if (me.id === undefined || me.id === null) {
+  if (me.body.id === undefined || me.body.id === null) {
     throw new Error('MP_USER_ID_UNAVAILABLE');
   }
-  return String(me.id);
+  return String(me.body.id);
 }
 
 async function findPosByExternalId(externalPosId: string): Promise<MpPos | null> {
+  // Official search endpoint is GET /v2/pos (not /pos).
   const search = await mpRequest<MpPosSearch>(
-    `/pos?external_id=${encodeURIComponent(externalPosId)}`
+    `/v2/pos?external_id=${encodeURIComponent(externalPosId)}&limit=30`
   );
-  const match = search.results?.find((row) => row.external_id === externalPosId);
-  return match ?? null;
+  const rows = search.body.data ?? search.body.results ?? [];
+  return rows.find((row) => row.external_id === externalPosId) ?? null;
+}
+
+async function findStoreByExternalId(userId: string, externalStoreId: string): Promise<MpStore | null> {
+  try {
+    const search = await mpRequest<MpStoreSearch>(
+      `/users/${encodeURIComponent(userId)}/stores/search?external_id=${encodeURIComponent(externalStoreId)}`
+    );
+    const rows = search.body.results ?? [];
+    return rows.find((row) => row.external_id === externalStoreId) ?? null;
+  } catch {
+    return null;
+  }
 }
 
 async function ensureStore(userId: string): Promise<{ storeId: string; externalStoreId: string }> {
@@ -76,8 +102,11 @@ async function ensureStore(userId: string): Promise<{ storeId: string; externalS
     return { storeId: configuredStoreId, externalStoreId };
   }
 
-  // Create (or recreate) Sanova's default store. Duplicate external_id returns an error;
-  // in that case we look up the store via the POS path later / rethrow for ops.
+  const existing = await findStoreByExternalId(userId, externalStoreId);
+  if (existing?.id !== undefined) {
+    return { storeId: String(existing.id), externalStoreId };
+  }
+
   try {
     const created = await mpRequest<MpStore>(`/users/${encodeURIComponent(userId)}/stores`, {
       method: 'POST',
@@ -96,14 +125,19 @@ async function ensureStore(userId: string): Promise<{ storeId: string; externalS
         }
       })
     });
-    if (created.id === undefined) {
+    if (created.body.id === undefined) {
       throw new Error('MP_STORE_CREATE_FAILED');
     }
-    return { storeId: String(created.id), externalStoreId };
+    return { storeId: String(created.body.id), externalStoreId };
   } catch (error) {
     const message = error instanceof Error ? error.message : '';
-    // Store already exists with this external_id — POS create can use external_store_id.
+    // Store already exists with this external_id — look it up again.
     if (message.includes('MP_POS_SETUP_') && (message.includes('external_id') || message.includes('409'))) {
+      const again = await findStoreByExternalId(userId, externalStoreId);
+      if (again?.id !== undefined) {
+        return { storeId: String(again.id), externalStoreId };
+      }
+      // POS create can still use external_store_id alone.
       return { storeId: '', externalStoreId };
     }
     throw error;
@@ -120,6 +154,7 @@ async function createPos(input: {
     external_id: input.externalPosId,
     config: {
       qr: {
+        // pdv: attended / order-driven QR; url must be absent.
         operating_mode: 'pdv'
       }
     }
@@ -130,11 +165,20 @@ async function createPos(input: {
     body.external_store_id = input.externalStoreId;
   }
 
-  await mpRequest<MpPos>('/pos', {
-    method: 'POST',
-    headers: { 'X-Idempotency-Key': `sanova-pos-${input.externalPosId}` },
-    body: JSON.stringify(body)
-  });
+  try {
+    await mpRequest<MpPos>('/v2/pos', {
+      method: 'POST',
+      headers: { 'X-Idempotency-Key': `sanova-pos-${input.externalPosId}` },
+      body: JSON.stringify(body)
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : '';
+    // Already exists → treat as success; caller will re-search.
+    if (message.includes('already exists') || message.includes('external_id') || message.includes('409')) {
+      return;
+    }
+    throw error;
+  }
 }
 
 /**

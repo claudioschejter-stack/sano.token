@@ -3020,6 +3020,10 @@ export const es = {
     fiatWalletQrNotConfiguredTitle: '⏳ QR Interoperable no configurado aún',
     fiatWalletQrNotConfiguredBodyPrefix: 'Configurá ',
     fiatWalletQrNotConfiguredBodySuffix: ' en el servidor para habilitarlo.',
+    fiatWalletQrCreateFailed:
+      'No pudimos generar el QR de Mercado Pago. Reintentá en unos segundos; si sigue fallando, usá transferencia.',
+    fiatWalletQrPosFailed:
+      'Estamos activando la caja QR de Mercado Pago. Reintentá en unos segundos.',
     fiatWalletGeneratingPix: 'Gerando seu QR Pix…',
     fiatWalletPixBadge: '✓ Pix — aceito por qualquer banco',
     fiatWalletPixAmountNote: 'O valor ({amount}) já está preenchido — só falta confirmar no seu app.',

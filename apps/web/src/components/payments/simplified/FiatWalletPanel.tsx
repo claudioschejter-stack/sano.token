@@ -411,7 +411,15 @@ export function FiatWalletPanel({
           </div>
         ) : qrError ? (
           <div className="space-y-2 rounded-lg border border-red-500/30 bg-red-900/20 px-3 py-2.5">
-            <p className="text-xs font-medium text-red-400">{qrError}</p>
+            <p className="text-xs font-medium text-red-400">
+              {qrError === 'MP_POS_SETUP_FAILED' || qrError === 'MP_STORE_CREATE_FAILED'
+                ? sc.fiatWalletQrPosFailed
+                : qrError === 'QR_CREATE_FAILED' ||
+                    qrError === 'MERCADOPAGO_QR_API_ERROR' ||
+                    qrError === 'INTERNAL_ERROR'
+                  ? sc.fiatWalletQrCreateFailed
+                  : qrError}
+            </p>
             <button
               type="button"
               onClick={() => setQrRetryKey((n) => n + 1)}
