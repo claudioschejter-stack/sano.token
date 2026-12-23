@@ -25,13 +25,12 @@ function formatLocalAmount(totalLocal: number, displayCurrency: string): string 
 }
 
 /**
- * Which provider serves the virtual wallet lane, and at what price.
+ * Which provider serves the virtual wallet lane (Modo / Mercado Pago / QR).
  *
- * Ripio and the generic wallet on-ramp are the same thing to an investor — pay
- * from the wallet app on your phone — and listing them separately made the menu
- * show five options where there are four, asking the investor to choose between
- * two names they have no way to compare. Whichever is configured and cheaper
- * wins; the label stays the same either way.
+ * Prefer Mercado Pago QR when configured — that is the interoperable AR path
+ * (Modo, MP, and other wallets scan the same QR). Ripio is only a fallback when
+ * MP is unavailable; picking Ripio first led investors into a dead end when the
+ * Ripio checkout URL could not be created for deposits.
  */
 function virtualWalletLane(routes: CheckoutBestRoutes): {
   id: SimplifiedMethod;
@@ -40,28 +39,29 @@ function virtualWalletLane(routes: CheckoutBestRoutes): {
   totalLocal: number;
   displayCurrency: string;
 } {
-  const candidates = [
-    {
-      id: 'ripio' as const,
-      configured: routes.ripio.configured,
-      totalUsd: routes.ripio.totalUsd,
-      totalLocal: routes.ripio.totalLocal,
-      displayCurrency: routes.ripio.displayCurrency
-    },
-    {
-      id: 'fiat_wallet' as const,
-      configured: routes.fiatWallet.configured,
-      totalUsd: routes.fiatWallet.totalUsd,
-      totalLocal: routes.fiatWallet.totalLocal,
-      displayCurrency: routes.fiatWallet.displayCurrency
-    }
-  ];
-
-  const usable = candidates.filter((row) => row.configured);
-  if (usable.length === 0) {
-    return { ...candidates[1], configured: false };
+  const mercadoPago = {
+    id: 'fiat_wallet' as const,
+    configured: routes.fiatWallet.configured,
+    totalUsd: routes.fiatWallet.totalUsd,
+    totalLocal: routes.fiatWallet.totalLocal,
+    displayCurrency: routes.fiatWallet.displayCurrency
+  };
+  if (mercadoPago.configured) {
+    return mercadoPago;
   }
-  return usable.reduce((best, row) => (row.totalUsd < best.totalUsd ? row : best));
+
+  const ripio = {
+    id: 'ripio' as const,
+    configured: routes.ripio.configured,
+    totalUsd: routes.ripio.totalUsd,
+    totalLocal: routes.ripio.totalLocal,
+    displayCurrency: routes.ripio.displayCurrency
+  };
+  if (ripio.configured) {
+    return ripio;
+  }
+
+  return { ...mercadoPago, configured: false };
 }
 
 function isMethodConfigured(routes: CheckoutBestRoutes, id: SimplifiedMethod): boolean {

@@ -652,12 +652,15 @@ export async function resolveCheckoutBestRoutes(input: {
   }
 
   // --- Ripio: AR e-wallet that on-ramps straight to treasury (live Ripio ARS) ---
+  // Deposits use Mercado Pago QR (Modo / MP) for virtual wallets; Ripio checkout
+  // often cannot mint a deposit URL, so keep it purchase-only.
+  const ripioEnabled = c === 'AR' && ripioConfigured() && !isDeposit;
   let ripio: SimplifiedRipioMethod;
   if (c === 'AR' && ripioArsToCharge != null && arsPerUsdc != null) {
     const investmentArs = round2(faceUsdc * arsPerUsdc);
     const onrampArs = round2(Math.max(0, ripioArsToCharge - investmentArs));
     ripio = {
-      configured: ripioConfigured(),
+      configured: ripioEnabled,
       faceUsdc,
       totalUsd: arsToComparableUsd(ripioArsToCharge),
       totalLocal: ripioArsToCharge,
@@ -681,7 +684,7 @@ export async function resolveCheckoutBestRoutes(input: {
     });
     const ripioLocal = toLocal(ripioGross.totalUsd, 'AR', arsPerUsd);
     ripio = {
-      configured: c === 'AR' && ripioConfigured(),
+      configured: ripioEnabled,
       faceUsdc,
       totalUsd: round2(ripioGross.totalUsd),
       totalLocal: c === 'AR' ? ripioLocal.totalLocal : round2(ripioGross.totalUsd),
