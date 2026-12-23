@@ -30,7 +30,7 @@ export function CashFlowPageClient() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 bg-terminal-bg text-terminal-text md:space-y-8">
-      <InvestorPageHeader eyebrow={c.eyebrow} title={c.title} subtitle={c.subtitle} />
+      <InvestorPageHeader eyebrow={c.eyebrow} title={c.title} />
       <PlatformWalletView hideHeader embedded showMarketplaceCta />
     </div>
   );
