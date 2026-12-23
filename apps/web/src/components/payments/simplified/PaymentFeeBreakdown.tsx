@@ -25,6 +25,8 @@ type Props = {
   fxChargedBy?: string;
   /** Who charges network gas */
   gasChargedBy?: string;
+  /** Deposit = fund Sanova wallet; purchase = buy tokens. */
+  mode?: 'deposit' | 'purchase';
 };
 
 function Row({
@@ -79,10 +81,12 @@ export function PaymentFeeBreakdown({
   defaultOpen = false,
   gatewayChargedBy,
   fxChargedBy,
-  gasChargedBy
+  gasChargedBy,
+  mode = 'purchase'
 }: Props) {
   const t = useTranslation();
   const fb = t.simplifiedCheckout.feeBreakdown;
+  const isDeposit = mode === 'deposit';
   const [open, setOpen] = useState(defaultOpen || networkFeeUsd > 0 || Boolean(feeLines?.length));
 
   const investment = roundUsdc(amountUsd);
@@ -100,7 +104,7 @@ export function PaymentFeeBreakdown({
   const lineLabel = (kind: CheckoutFeeLine['kind']): string => {
     switch (kind) {
       case 'investment':
-        return fb.investment;
+        return isDeposit ? fb.depositAmount : fb.investment;
       case 'wallet_fee':
         return fb.walletFee;
       case 'card_fee':
@@ -110,7 +114,7 @@ export function PaymentFeeBreakdown({
       case 'onramp_fee':
         return fb.onrampFee;
       case 'network_fee':
-        return fb.networkFee;
+        return isDeposit ? fb.networkFeeDeposit : fb.networkFee;
       case 'fx_buffer':
         return fb.fxBuffer;
       default:
@@ -121,7 +125,7 @@ export function PaymentFeeBreakdown({
   const lineChargedBy = (kind: CheckoutFeeLine['kind']): string | undefined => {
     switch (kind) {
       case 'investment':
-        return `${fb.chargedByPrefix} ${fb.chargedBySanova}`;
+        return `${fb.chargedByPrefix} ${isDeposit ? fb.chargedBySanovaWallet : fb.chargedBySanova}`;
       case 'wallet_fee':
       case 'card_fee':
       case 'wire_fee':
@@ -184,9 +188,9 @@ export function PaymentFeeBreakdown({
           ) : (
             <>
               <Row
-                label={fb.investment}
+                label={isDeposit ? fb.depositAmount : fb.investment}
                 value={`USD ${formatUsdPrecise(investment)}`}
-                chargedBy={`${fb.chargedByPrefix} ${fb.chargedBySanova}`}
+                chargedBy={`${fb.chargedByPrefix} ${isDeposit ? fb.chargedBySanovaWallet : fb.chargedBySanova}`}
               />
               <Row
                 label={fb.providerFee}
@@ -200,7 +204,7 @@ export function PaymentFeeBreakdown({
               />
               {networkFee > 0 && (
                 <Row
-                  label={fb.networkFee}
+                  label={isDeposit ? fb.networkFeeDeposit : fb.networkFee}
                   value={`USD ${formatUsdPrecise(networkFee)}`}
                   chargedBy={
                     gasChargedBy
@@ -222,11 +226,15 @@ export function PaymentFeeBreakdown({
               />
             </>
           )}
-          <p className="text-[10px] text-terminal-muted">{fb.paidByBuyer}</p>
-          <p className="text-[10px] text-terminal-muted">{fb.treasuryNetNote}</p>
+          <p className="text-[10px] text-terminal-muted">
+            {isDeposit ? fb.paidByBuyerDeposit : fb.paidByBuyer}
+          </p>
+          <p className="text-[10px] text-terminal-muted">
+            {isDeposit ? fb.walletCreditNote : fb.treasuryNetNote}
+          </p>
           <div className="border-t border-terminal-border pt-2.5">
             <Row
-              label={fb.total}
+              label={isDeposit ? fb.totalDeposit : fb.total}
               value={
                 displayCurrency === 'USDC' || displayCurrency === 'USD'
                   ? formatAmount(grandTotal, displayCurrency === 'USDC' ? 'USDC' : 'USD')

@@ -65,6 +65,7 @@ async function fetchRoutes(params: {
   referenceId: string;
   country: string;
   investorName?: string;
+  mode?: 'deposit' | 'purchase';
 }): Promise<CheckoutBestRoutes> {
   const res = await fetch('/api/payments/checkout-methods', {
     method: 'POST',
@@ -132,7 +133,7 @@ export function SimplifiedCheckout({
     }
     setFetchError(null);
     try {
-      const data = await fetchRoutes({ amountUsd, referenceId, country, investorName });
+      const data = await fetchRoutes({ amountUsd, referenceId, country, investorName, mode });
       setRoutes(data);
       const expiresMs = Date.parse(data.quoteExpiresAt);
       if (Number.isFinite(expiresMs)) {
@@ -150,12 +151,12 @@ export function SimplifiedCheckout({
       setRefreshingQuote(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [amountUsd, referenceId, country, investorName]);
+  }, [amountUsd, referenceId, country, investorName, mode]);
 
   useEffect(() => {
     void loadRoutes();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [amountUsd, country]);
+  }, [amountUsd, country, mode]);
 
   // Locked quote countdown (3 minutes). At 0 the totals refresh; cart hold stays 10 min.
   useEffect(() => {
@@ -311,6 +312,7 @@ export function SimplifiedCheckout({
               fiatWallet={routes.fiatWallet}
               referenceId={activeReferenceId ?? referenceId}
               country={routes.country}
+              mode={mode}
               onFunded={() => handlePaymentSignal(activeReferenceId)}
               amountUsd={amountUsd}
               ensureReference={wrapEnsureReference}
@@ -367,6 +369,7 @@ export function SimplifiedCheckout({
               referenceId={activeReferenceId ?? referenceId}
               country={routes.country}
               investorName={investorName}
+              mode={mode}
               onPending={() => handlePaymentSignal(activeReferenceId ?? referenceId)}
             />
           ) : null}

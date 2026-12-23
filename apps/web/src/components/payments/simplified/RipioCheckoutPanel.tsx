@@ -105,6 +105,7 @@ export function RipioCheckoutPanel({ amountUsd, ripio, mode = 'purchase', ensure
           defaultOpen
           gatewayChargedBy="Ripio"
           fxChargedBy="Ripio on-ramp"
+          mode={mode}
         />
       ) : null}
 

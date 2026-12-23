@@ -4,10 +4,8 @@ import Link from 'next/link';
 import {
   ArrowDownToLine,
   ArrowUpFromLine,
-  Copy,
   Loader2,
-  ShoppingBag,
-  Wallet
+  ShoppingBag
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSession } from 'next-auth/react';
@@ -125,14 +123,12 @@ export function PlatformWalletView({
 
   const [wallet, setWallet] = useState<WalletSummary | null>(null);
   const [onChainUsdc, setOnChainUsdc] = useState<number | null>(null);
-  const [receiveAddress, setReceiveAddress] = useState<string | null>(null);
   const [isLoadingWallet, setIsLoadingWallet] = useState(true);
   const [activeTab, setActiveTab] = useState<WalletTab>('deposit');
   const [status, setStatus] = useState<'idle' | 'withdrawing'>('idle');
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [depositAmount, setDepositAmount] = useState('100');
-  const [copied, setCopied] = useState(false);
   const [refCache, setRefCache] = useState<
     Record<string, { referenceId: string; payToAddress: string | null; providerCheckoutUrl?: string | null }>
   >({});
@@ -182,10 +178,7 @@ export function PlatformWalletView({
 
       const res = await fetch('/api/wallet/privy-inbound/watch', { cache: 'no-store' });
       if (!res.ok) return;
-      const data = (await res.json()) as { address?: string | null; balanceUsdc?: number };
-      if (typeof data.address === 'string' && data.address.trim()) {
-        setReceiveAddress(data.address.trim());
-      }
+      const data = (await res.json()) as { balanceUsdc?: number };
       if (typeof data.balanceUsdc === 'number') {
         setOnChainUsdc(data.balanceUsdc);
       }
@@ -402,13 +395,6 @@ export function PlatformWalletView({
     }));
   }
 
-  const handleCopyAddress = () => {
-    if (!receiveAddress) return;
-    void navigator.clipboard.writeText(receiveAddress);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1500);
-  };
-
   if (isLoadingWallet && !wallet) {
     return (
       <div className="animate-pulse space-y-4">
@@ -594,38 +580,6 @@ export function PlatformWalletView({
               {w.depositAmountHint}
             </p>
           )}
-
-          <div className="border-t border-terminal-border pt-5">
-            <div className="flex items-start gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-terminal-bg text-terminal-primary">
-                <Wallet size={18} />
-              </div>
-              <div className="min-w-0 flex-1">
-                <h4 className="text-sm font-semibold text-terminal-text">{w.receiveUsdcTitle}</h4>
-                <p className="mt-1 text-xs text-terminal-muted">{w.receiveUsdcNetwork}</p>
-                {receiveAddress ? (
-                  <div className="mt-3 flex items-center gap-2">
-                    <code className="min-w-0 flex-1 truncate rounded-lg border border-terminal-border bg-terminal-bg px-3 py-2 font-mono text-xs text-terminal-text">
-                      {receiveAddress}
-                    </code>
-                    <button
-                      type="button"
-                      onClick={handleCopyAddress}
-                      className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-terminal-border text-terminal-muted transition hover:border-terminal-primary hover:text-terminal-primary"
-                      aria-label={w.receiveUsdcCopy}
-                    >
-                      <Copy size={16} />
-                    </button>
-                  </div>
-                ) : (
-                  <p className="mt-3 text-xs text-terminal-muted">{w.receiveUsdcNoWallet}</p>
-                )}
-                {copied ? (
-                  <p className="mt-2 text-xs font-medium text-terminal-success">{w.receiveUsdcCopied}</p>
-                ) : null}
-              </div>
-            </div>
-          </div>
         </section>
       ) : null}
 

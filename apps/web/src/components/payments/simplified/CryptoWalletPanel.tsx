@@ -1124,7 +1124,9 @@ export function CryptoWalletPanel({
           <Wallet size={18} />
         </div>
         <div>
-          <h3 className="text-sm font-semibold text-terminal-text">{sc.cryptoWalletTitle}</h3>
+          <h3 className="text-sm font-semibold text-terminal-text">
+            {mode === 'deposit' ? sc.cryptoWalletDepositTitle : sc.cryptoWalletTitle}
+          </h3>
           <p className="mt-0.5 text-xs text-terminal-muted">
             USDC · Base · {formatUsdcAmount(amountUsdc)} USDC
           </p>
@@ -1338,7 +1340,9 @@ export function CryptoWalletPanel({
               ) : (
                 <>
                   <p className="text-xs leading-relaxed text-terminal-text">
-                    {sc.cryptoWalletFundEmbeddedHint}
+                    {mode === 'deposit'
+                      ? sc.cryptoWalletFundEmbeddedHintDeposit
+                      : sc.cryptoWalletFundEmbeddedHint}
                   </p>
                   {addressBlock}
                   {qrBlock}
@@ -1492,6 +1496,7 @@ export function CryptoWalletPanel({
         defaultOpen
         gatewayChargedBy="Base USDC"
         gasChargedBy={sc.feeBreakdown.chargedByUserPaysUsdc}
+        mode={mode}
       />
     </section>
   );

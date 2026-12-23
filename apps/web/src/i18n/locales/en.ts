@@ -2925,6 +2925,7 @@ export const en = {
     fiatWalletOrDownload: "Open or download",
     fiatWalletOpenWeb: "Pay on the web",
     cryptoWalletTitle: "Pay with USDC",
+    cryptoWalletDepositTitle: "Fund with USDC",
     cryptoWalletHint: "Send exactly {amount} USDC to the treasury address on Base.",
     cryptoWalletAddress: "Treasury address (Base)",
     cryptoWalletCopy: "Copy address",
@@ -2998,6 +2999,8 @@ export const en = {
     cryptoWalletPayButtonAmount: "Pay {amount} USDC",
     cryptoWalletFundEmbeddedHint:
       "Fund your Sanova wallet with USDC on Base. When the balance covers the amount, the Pay button appears.",
+    cryptoWalletFundEmbeddedHintDeposit:
+      "Send USDC on Base to your Sanova address. When the balance arrives, the funding is credited.",
     cryptoWalletFundFromWalletTitle: "Fund from Coinbase / WalletConnect",
     cryptoWalletFundFromWalletBody:
       "Connect your wallet and send USDC to your Sanova account. This does not pay the treasury — it only funds your Sanova wallet.",
@@ -3123,6 +3126,7 @@ export const en = {
     feeBreakdown: {
       title: 'Cost breakdown',
       investment: 'Investment amount (tokens)',
+      depositAmount: 'Amount to credit to your wallet',
       providerFee: 'Provider fee + FX',
       walletFee: 'Virtual wallet fee',
       cardFee: 'Card fee',
@@ -3130,15 +3134,20 @@ export const en = {
       onrampFee: 'On-ramp fee → USDC Base',
       fxBuffer: 'FX buffer',
       networkFee: 'Network gas (Base, USDC) — transfer + whitelisting + delivery',
+      networkFeeDeposit: 'Network gas (Base, USDC) — transfer',
       conversionNote: 'Conversion to USDC Base',
       conversionValue: 'Included in total',
       included: 'Included',
       total: 'Total to pay',
+      totalDeposit: 'Total to fund',
       paidByBuyer: 'Gas, gateway fees, and conversion are paid by the buyer.',
+      paidByBuyerDeposit: 'Network gas is deducted from your USDC on Base.',
       treasuryNetNote:
         'Sanova receives the net token price in USDC. Never less than the cart face value.',
+      walletCreditNote: 'USDC is credited to your Sanova (Privy) wallet on Base.',
       chargedByPrefix: 'Charged by:',
       chargedBySanova: 'Sanova (asset / deposit)',
+      chargedBySanovaWallet: 'Sanova (wallet funding)',
       chargedByGateway: 'Payment gateway',
       chargedByBase: 'Base network',
       chargedByUserPaysUsdc: 'Base · deducted from your USDC',

@@ -41,6 +41,7 @@ type Props = {
   referenceId: string;
   country: string;
   amountUsd: number;
+  mode?: 'deposit' | 'purchase';
   onFunded?: () => void;
   ensureReference?: EnsureCheckoutReference;
 };
@@ -49,6 +50,7 @@ export function FiatWalletPanel({
   fiatWallet,
   country,
   amountUsd,
+  mode = 'purchase',
   onFunded,
   ensureReference
 }: Props) {
@@ -411,6 +413,7 @@ export function FiatWalletPanel({
           providerLabel="Mercado Pago"
           gatewayChargedBy="Mercado Pago"
           fxChargedBy="On-ramp USDC Base"
+          mode={mode}
         />
       </section>
     );
@@ -566,6 +569,7 @@ export function FiatWalletPanel({
           providerLabel="Pix · Mercado Pago"
           gatewayChargedBy="Mercado Pago Pix"
           fxChargedBy="On-ramp USDC Base"
+          mode={mode}
         />
       </section>
     );

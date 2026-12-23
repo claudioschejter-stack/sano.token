@@ -2967,6 +2967,7 @@ export const es = {
     fiatWalletOrDownload: 'Abrir o descargar',
     fiatWalletOpenWeb: 'Pagar en la web',
     cryptoWalletTitle: 'Pagar con USDC',
+    cryptoWalletDepositTitle: 'Cargar USDC',
     cryptoWalletHint: 'Enviá exactamente {amount} USDC a la dirección treasury en Base.',
     cryptoWalletAddress: 'Dirección treasury (Base)',
     cryptoWalletCopy: 'Copiar dirección',
@@ -3040,6 +3041,8 @@ export const es = {
     cryptoWalletPayButtonAmount: 'Pagar {amount} USDC',
     cryptoWalletFundEmbeddedHint:
       'Cargá USDC en tu wallet Sanova (Base). Cuando el saldo alcance el monto, aparece el botón Pagar.',
+    cryptoWalletFundEmbeddedHintDeposit:
+      'Mandá USDC en Base a tu dirección Sanova. Cuando llegue el saldo, la carga queda acreditada.',
     cryptoWalletFundFromWalletTitle: 'Cargar desde Coinbase / WalletConnect',
     cryptoWalletFundFromWalletBody:
       'Conectá tu billetera y enviá USDC a tu cuenta Sanova. No paga al treasury: solo fondea tu wallet Sanova.',
@@ -3166,6 +3169,7 @@ export const es = {
     feeBreakdown: {
       title: 'Detalle de costos',
       investment: 'Monto de inversión (tokens)',
+      depositAmount: 'Monto a acreditar en tu wallet',
       providerFee: 'Comisión del proveedor + FX',
       walletFee: 'Comisión billetera virtual',
       cardFee: 'Comisión tarjeta',
@@ -3173,15 +3177,20 @@ export const es = {
       onrampFee: 'Comisión on-ramp → USDC Base',
       fxBuffer: 'Buffer FX',
       networkFee: 'Gas de red (Base, USDC) — transferencia + habilitación + entrega',
+      networkFeeDeposit: 'Gas de red (Base, USDC) — transferencia',
       conversionNote: 'Conversión a USDC Base',
       conversionValue: 'Incluida en el total',
       included: 'Incluido',
       total: 'Total a pagar',
+      totalDeposit: 'Total a cargar',
       paidByBuyer: 'Los costos de gas, comisión y conversión los paga el comprador.',
+      paidByBuyerDeposit: 'El gas de red se descuenta de tu USDC en Base.',
       treasuryNetNote:
         'Sanova recibe el precio neto de los tokens en USDC. Nunca menos que el valor facial del carrito.',
+      walletCreditNote: 'El USDC se acredita en tu wallet Sanova (Privy) en Base.',
       chargedByPrefix: 'Cobrado por:',
       chargedBySanova: 'Sanova (activo / depósito)',
+      chargedBySanovaWallet: 'Sanova (carga a tu wallet)',
       chargedByGateway: 'Pasarela de pago',
       chargedByBase: 'Red Base',
       chargedByUserPaysUsdc: 'Base · se descuenta de tu USDC',

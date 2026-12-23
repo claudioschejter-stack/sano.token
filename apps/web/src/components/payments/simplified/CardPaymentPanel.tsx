@@ -85,6 +85,7 @@ export function CardPaymentPanel({
         defaultOpen
         gatewayChargedBy={card.provider === 'privy' ? 'Privy / Stripe / MoonPay' : 'Macro'}
         fxChargedBy={card.provider === 'privy' ? 'Privy on-ramp' : 'Ripio on-ramp'}
+        mode={mode}
       />
 
       {card.provider === 'macro_click' ? (

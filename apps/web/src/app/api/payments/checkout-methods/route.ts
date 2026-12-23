@@ -13,6 +13,7 @@ export async function POST(req: NextRequest) {
       referenceId?: unknown;
       investorName?: unknown;
       payerAddress?: unknown;
+      mode?: unknown;
     };
 
     const amountUsd = Number(body.amountUsd);
@@ -41,12 +42,15 @@ export async function POST(req: NextRequest) {
         ? body.payerAddress.trim()
         : null;
 
+    const mode = body.mode === 'deposit' || body.mode === 'purchase' ? body.mode : 'purchase';
+
     const routes = await resolveCheckoutBestRoutes({
       amountUsd,
       country,
       referenceId,
       investorName,
       payerAddress,
+      mode,
       userId: session?.user?.id ?? null,
       userEmail: session?.user?.email ?? null
     });

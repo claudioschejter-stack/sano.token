@@ -386,6 +386,8 @@ export async function resolveCheckoutBestRoutes(input: {
   /** Logged-in investor — required for Ripio purchase quotes. */
   userId?: string | null;
   userEmail?: string | null;
+  /** Deposit funds the Privy wallet; purchase buys tokens (includes settlement gas). */
+  mode?: 'deposit' | 'purchase';
 }): Promise<CheckoutBestRoutes> {
   const faceUsdc = Math.max(0, Number(input.amountUsd) || 0);
   const c = input.country.toUpperCase();
@@ -495,29 +497,33 @@ export async function resolveCheckoutBestRoutes(input: {
   }
 
   // --- Crypto wallet: face + live User-pays gas + delivery coverage ---
-  let networkFeeUsd = CRYPTO_BASE_GAS_USD;
+  // Deposit = receive USDC into Privy (sender pays external gas). No Sanova settlement gas.
+  const isDeposit = input.mode === 'deposit';
+  let networkFeeUsd = isDeposit ? 0 : CRYPTO_BASE_GAS_USD;
   let networkFeeQuotedAt: string | null = null;
-  try {
-    const [transferQuote, vaultQuote] = await Promise.all([
-      quoteBaseCryptoCheckoutGasUsd({
-        amountUsd: faceUsdc,
-        fromAddress: input.payerAddress,
-        path: 'transfer'
-      }),
-      quoteBaseCryptoCheckoutGasUsd({
-        amountUsd: faceUsdc,
-        fromAddress: input.payerAddress,
-        path: 'vault'
-      })
-    ]);
-    const gasQuote =
-      vaultQuote.networkFeeUsd >= transferQuote.networkFeeUsd ? vaultQuote : transferQuote;
-    networkFeeUsd = gasQuote.networkFeeUsd;
-    networkFeeQuotedAt = gasQuote.quotedAt;
-  } catch (error) {
-    console.warn('[checkout-methods] live gas quote failed; using fallback', error);
+  if (!isDeposit) {
+    try {
+      const [transferQuote, vaultQuote] = await Promise.all([
+        quoteBaseCryptoCheckoutGasUsd({
+          amountUsd: faceUsdc,
+          fromAddress: input.payerAddress,
+          path: 'transfer'
+        }),
+        quoteBaseCryptoCheckoutGasUsd({
+          amountUsd: faceUsdc,
+          fromAddress: input.payerAddress,
+          path: 'vault'
+        })
+      ]);
+      const gasQuote =
+        vaultQuote.networkFeeUsd >= transferQuote.networkFeeUsd ? vaultQuote : transferQuote;
+      networkFeeUsd = gasQuote.networkFeeUsd;
+      networkFeeQuotedAt = gasQuote.quotedAt;
+    } catch (error) {
+      console.warn('[checkout-methods] live gas quote failed; using fallback', error);
+    }
   }
-  const coverageUsd = investorGasCoverageUsd();
+  const coverageUsd = isDeposit ? 0 : investorGasCoverageUsd();
   const cryptoTotalUsd = round6(faceUsdc + networkFeeUsd + coverageUsd);
   const cryptoWallet: SimplifiedCryptoWalletMethod = {
     configured: Boolean(treasuryAddress),
@@ -529,7 +535,9 @@ export async function resolveCheckoutBestRoutes(input: {
     coverageUsd,
     feeLines: [
       feeLineUsd('investment', faceUsdc, 0),
-      feeLineUsd('network_fee', networkFeeUsd + coverageUsd, 0)
+      ...(networkFeeUsd + coverageUsd > 0
+        ? [feeLineUsd('network_fee', networkFeeUsd + coverageUsd, 0)]
+        : [])
     ],
     networkFeeQuotedAt,
     networkFeeQuoteTtlSec: CHECKOUT_QUOTE_TTL_SECONDS,

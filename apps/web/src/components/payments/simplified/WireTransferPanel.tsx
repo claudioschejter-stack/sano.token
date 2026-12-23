@@ -20,6 +20,7 @@ type Props = {
   referenceId?: string;
   country?: string;
   investorName?: string;
+  mode?: 'deposit' | 'purchase';
   onPending?: () => void;
 };
 
@@ -28,6 +29,7 @@ export function WireTransferPanel({
   amountUsd,
   referenceId,
   country = 'US',
+  mode = 'purchase',
   onPending
 }: Props) {
   const t = useTranslation();
@@ -162,6 +164,7 @@ export function WireTransferPanel({
         defaultOpen
         gatewayChargedBy="Bridge"
         fxChargedBy="Bridge on-ramp"
+        mode={mode}
       />
 
       {vaError && vaError !== 'SIMULATED_VA' ? (
@@ -323,6 +326,7 @@ function MacroTransferSection({
         defaultOpen
         gatewayChargedBy="Banco Macro"
         fxChargedBy="On-ramp USDC Base"
+        mode={mode}
       />
 
       {error ? (
