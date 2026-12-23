@@ -596,29 +596,53 @@ export async function resolveCheckoutBestRoutes(input: {
   const wireFeeBps = useBridgeWire ? FEES.bridge_wire : FEES.macro_wire;
   let wire: SimplifiedWireMethod;
   if (c === 'AR' && !useBridgeWire && ripioArsToCharge != null && arsPerUsdc != null) {
+    // Macro DEBIN still settles in ARS at the bank, but Mi dinero quotes the
+    // investor in USD so every transfer lane reads the same way.
     const wireGrossArs = Math.ceil(ripioArsToCharge * (1 + wireFeeBps / 10_000) * 100) / 100;
-    const investmentArs = round2(faceUsdc * arsPerUsdc);
-    const onrampArs = round2(Math.max(0, ripioArsToCharge - investmentArs));
-    const wireFeeArs = round2(Math.max(0, wireGrossArs - ripioArsToCharge));
+    const totalUsd = arsToComparableUsd(wireGrossArs);
+    const onrampUsd = round6(Math.max(0, arsToComparableUsd(ripioArsToCharge) - faceUsdc));
+    const wireFeeUsd = round6(Math.max(0, totalUsd - arsToComparableUsd(ripioArsToCharge)));
     wire = {
       provider: 'macro_click',
       configured: wireRail.configured,
       faceUsdc,
-      totalUsd: arsToComparableUsd(wireGrossArs),
+      totalUsd: round2(totalUsd),
       totalLocal: wireGrossArs,
-      displayCurrency: 'ARS',
+      displayCurrency: 'USD',
       feeBps: wireFeeBps,
       wireFeeBps,
       onrampFeeBps: 0,
       feeLines: [
-        { kind: 'investment', amount: investmentArs, amountUsd: faceUsdc, bps: 0 },
-        { kind: 'onramp_fee', amount: onrampArs, amountUsd: round6(onrampArs / arsPerUsdc), bps: 0 },
-        {
-          kind: 'wire_fee',
-          amount: wireFeeArs,
-          amountUsd: round6(wireFeeArs / arsPerUsdc),
-          bps: wireFeeBps
-        }
+        feeLineUsd('investment', faceUsdc, 0),
+        feeLineUsd('onramp_fee', onrampUsd, 0),
+        feeLineUsd('wire_fee', wireFeeUsd, wireFeeBps)
+      ],
+      widgetUrl: null
+    };
+  } else if (useBridgeWire) {
+    // Bridge VA: investor wires USD (or local fiat) to a virtual account.
+    // Quote only the Bridge developer fee, always in USD — never invent ARS
+    // lines or brand the processor in the buyer-facing breakdown.
+    const bridgeFeeBps = FEES.bridge_wire;
+    const bridgeGross = buyerPaysFromFace({
+      faceUsdc,
+      collectorBps: bridgeFeeBps,
+      onrampBps: 0,
+      fxBufferBps: 0
+    });
+    wire = {
+      provider: 'bridge',
+      configured: wireRail.configured,
+      faceUsdc,
+      totalUsd: round2(bridgeGross.totalUsd),
+      totalLocal: round2(bridgeGross.totalUsd),
+      displayCurrency: 'USD',
+      feeBps: bridgeGross.feeBps,
+      wireFeeBps: bridgeFeeBps,
+      onrampFeeBps: 0,
+      feeLines: [
+        feeLineUsd('investment', faceUsdc, 0),
+        feeLineUsd('wire_fee', faceUsdc * (bridgeFeeBps / 10_000), bridgeFeeBps)
       ],
       widgetUrl: null
     };
@@ -630,22 +654,21 @@ export async function resolveCheckoutBestRoutes(input: {
       onrampBps: wireOnrampBps,
       fxBufferBps: FX_BUFFER_BPS
     });
-    const wireLocal = toLocal(wireGross.totalUsd, c, arsPerUsd);
     wire = {
-      provider: useBridgeWire ? 'bridge' : 'macro_click',
+      provider: 'macro_click',
       configured: wireRail.configured,
       faceUsdc,
       totalUsd: round2(wireGross.totalUsd),
-      totalLocal: wireLocal.totalLocal,
-      displayCurrency: wireLocal.displayCurrency,
+      totalLocal: round2(wireGross.totalUsd),
+      displayCurrency: 'USD',
       feeBps: wireGross.feeBps,
       wireFeeBps,
       onrampFeeBps: wireOnrampBps,
       feeLines: [
-        feeLineLocal('investment', faceUsdc, 0, c, arsPerUsd),
-        feeLineLocal('wire_fee', faceUsdc * (wireFeeBps / 10_000), wireFeeBps, c, arsPerUsd),
-        feeLineLocal('onramp_fee', faceUsdc * (wireOnrampBps / 10_000), wireOnrampBps, c, arsPerUsd),
-        feeLineLocal('fx_buffer', faceUsdc * (FX_BUFFER_BPS / 10_000), FX_BUFFER_BPS, c, arsPerUsd)
+        feeLineUsd('investment', faceUsdc, 0),
+        feeLineUsd('wire_fee', faceUsdc * (wireFeeBps / 10_000), wireFeeBps),
+        feeLineUsd('onramp_fee', faceUsdc * (wireOnrampBps / 10_000), wireOnrampBps),
+        feeLineUsd('fx_buffer', faceUsdc * (FX_BUFFER_BPS / 10_000), FX_BUFFER_BPS)
       ],
       widgetUrl: null
     };

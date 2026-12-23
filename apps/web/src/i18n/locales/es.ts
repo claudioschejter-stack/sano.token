@@ -2982,6 +2982,13 @@ export const es = {
     cardPrivyHint: 'Pagá con tarjeta vía Privy. Privy enruta automáticamente a Stripe, MoonPay, Coinbase o Bridge según tu país.',
     wireTitle: 'Transferencia bancaria',
     wireSubtitle: 'Wire o ACH a la cuenta virtual. Incluí la referencia exactamente como se indica.',
+    wireSubtitleUsd:
+      'Transferí en USD a la cuenta indicada. Incluí la referencia exactamente como se muestra.',
+    wireMacroSubtitle: 'Transferencia bancaria · el monto se convierte a USDC en Base',
+    wireLoadingAccount: 'Preparando los datos de la cuenta destino…',
+    wireBankInstructionsHint:
+      'Usá estos datos exactos. Sin la referencia correcta el depósito no se acredita.',
+    wireLocalPayHint: 'En el banco vas a pagar {amount} {currency}.',
     fiatWalletErrorPreparing: 'No pudimos preparar el pago. Intentá nuevamente.',
     fiatWalletPaymentReceivedTitle: '¡Pago recibido!',
     fiatWalletPaymentReceivedBody: 'Estamos confirmando la acreditación en tu cuenta.',
@@ -3193,6 +3200,8 @@ export const es = {
       chargedBySanova: 'Sanova (activo / depósito)',
       chargedBySanovaWallet: 'Sanova (carga a tu wallet)',
       chargedByGateway: 'Pasarela de pago',
+      chargedByPaymentProcessor: 'Procesador de pagos',
+      chargedByUsdcConversion: 'Conversión a USDC Base',
       chargedByBase: 'Red Base',
       chargedByUserPaysUsdc: 'Base · se descuenta de tu USDC',
       chargedByFx: 'FX / on-ramp'

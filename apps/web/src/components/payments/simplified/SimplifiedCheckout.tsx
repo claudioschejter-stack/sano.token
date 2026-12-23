@@ -370,6 +370,7 @@ export function SimplifiedCheckout({
               country={routes.country}
               investorName={investorName}
               mode={mode}
+              ensureReference={wrapEnsureReference}
               onPending={() => handlePaymentSignal(activeReferenceId ?? referenceId)}
             />
           ) : null}

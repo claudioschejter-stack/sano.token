@@ -1,6 +1,6 @@
 'use client';
 
-import { Building2, Copy, ExternalLink } from 'lucide-react';
+import { Building2, Copy, ExternalLink, Loader2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from '../../../i18n/LocaleProvider';
 import type { SimplifiedWireMethod } from '../../../lib/payments/checkoutBestRouteService';
@@ -11,6 +11,7 @@ import type {
 import { PaymentFeeBreakdown } from './PaymentFeeBreakdown';
 import { MacroClickPayButton } from '../gateway/MacroClickPayButton';
 import { wireLaneRenderer } from '../../../lib/payments/fiatRailCoverage';
+import type { EnsureCheckoutReference } from './SimplifiedCheckout';
 
 const QR_SIZE = 200;
 
@@ -21,26 +22,62 @@ type Props = {
   country?: string;
   investorName?: string;
   mode?: 'deposit' | 'purchase';
+  ensureReference?: EnsureCheckoutReference;
   onPending?: () => void;
 };
 
 export function WireTransferPanel({
   wire,
   amountUsd,
-  referenceId,
+  referenceId: referenceIdProp,
   country = 'US',
   mode = 'purchase',
+  ensureReference,
   onPending
 }: Props) {
   const t = useTranslation();
   const sc = t.simplifiedCheckout;
   const pg = t.paymentGateway;
+  const fb = sc.feeBreakdown;
   const [instructions, setInstructions] = useState<BridgeVirtualAccountInstructions | null>(null);
   const [kyc, setKyc] = useState<BridgeKycGate | null>(null);
   const [vaError, setVaError] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
+  const [resolvedReferenceId, setResolvedReferenceId] = useState<string | null>(
+    referenceIdProp?.trim() ? referenceIdProp.trim() : null
+  );
+  const [resolvingRef, setResolvingRef] = useState(false);
   const renderer = wireLaneRenderer({ provider: wire.provider, country });
   const useBridgeVa = renderer === 'bridge_virtual_account';
+
+  useEffect(() => {
+    if (referenceIdProp?.trim()) {
+      setResolvedReferenceId(referenceIdProp.trim());
+      return;
+    }
+    if (!ensureReference || resolvingRef || resolvedReferenceId) return;
+    let cancelled = false;
+    setResolvingRef(true);
+    void (async () => {
+      const ref = await ensureReference(
+        'LOCAL_RAIL',
+        useBridgeVa ? 'bridge_wire' : 'macro_wire'
+      );
+      if (cancelled) return;
+      if (ref?.referenceId) {
+        setResolvedReferenceId(ref.referenceId);
+      } else {
+        setVaError(sc.notConfigured);
+      }
+      setResolvingRef(false);
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [referenceIdProp, ensureReference, useBridgeVa]);
+
+  const referenceId = resolvedReferenceId;
 
   useEffect(() => {
     if (!referenceId || !useBridgeVa) return;
@@ -79,6 +116,15 @@ export function WireTransferPanel({
     setTimeout(() => setCopied(null), 1500);
   };
 
+  if (resolvingRef && !referenceId) {
+    return (
+      <section className="flex items-center gap-2 rounded-xl border border-terminal-border bg-terminal-card p-5 text-sm text-terminal-muted">
+        <Loader2 size={16} className="animate-spin text-terminal-primary" />
+        {sc.loadingRoutes}
+      </section>
+    );
+  }
+
   if (!wire.configured && !instructions && !kyc) {
     return (
       <section className="rounded-xl border border-terminal-border bg-terminal-card p-5">
@@ -87,7 +133,14 @@ export function WireTransferPanel({
     );
   }
 
-  if (renderer === 'macro_hosted_form' && referenceId) {
+  if (renderer === 'macro_hosted_form') {
+    if (!referenceId) {
+      return (
+        <section className="rounded-xl border border-terminal-border bg-terminal-card p-5">
+          <p className="text-sm text-terminal-muted">{vaError ?? sc.notConfigured}</p>
+        </section>
+      );
+    }
     return (
       <MacroTransferSection
         wire={wire}
@@ -107,22 +160,32 @@ export function WireTransferPanel({
     );
   }
 
-  // Bridge shows account details; Macro posts to its own hosted form. Neither
-  // hands back a widget URL to embed.
-  const hostedWidgetUrl = null;
   const pixPayload = instructions?.brCode;
-  const displayCurrency = instructions?.currency ?? 'USD';
+  const payCurrency = (instructions?.currency ?? 'USD').toUpperCase();
+  const payAmount =
+    payCurrency === 'USD'
+      ? wire.totalUsd
+      : instructions?.amountUsd && payCurrency === instructions.currency?.toUpperCase()
+        ? instructions.amountUsd
+        : wire.totalUsd;
 
   const instructionRows: Array<[string, string | undefined]> = instructions
     ? [
         [pg.bridgeBankName, instructions.bankName],
         [pg.bridgeAccountName, instructions.accountName],
+        [pg.bridgeBeneficiaryAddress, instructions.beneficiaryAddress],
         [pg.bridgeIban, instructions.iban],
         [pg.bridgeBic, instructions.bic],
         [pg.bridgeClabe, instructions.clabe],
         [pg.bridgeSortCode, instructions.sortCode],
-        [pg.bridgeAccountNumber, instructions.iban || instructions.clabe ? undefined : instructions.accountNumber],
-        [pg.bridgeRoutingNumber, instructions.sortCode || instructions.bic ? undefined : instructions.routingNumber],
+        [
+          pg.bridgeAccountNumber,
+          instructions.iban || instructions.clabe ? undefined : instructions.accountNumber
+        ],
+        [
+          pg.bridgeRoutingNumber,
+          instructions.sortCode || instructions.bic ? undefined : instructions.routingNumber
+        ],
         [pg.bridgeSwift, instructions.bic ? undefined : instructions.swift],
         [pg.bridgeReference, instructions.reference],
         [pg.bridgeMemo, instructions.memo],
@@ -141,7 +204,7 @@ export function WireTransferPanel({
         </div>
         <div>
           <h3 className="text-sm font-semibold text-terminal-text">{sc.wireTitle}</h3>
-          <p className="mt-0.5 text-xs text-terminal-muted">{sc.wireSubtitle}</p>
+          <p className="mt-0.5 text-xs text-terminal-muted">{sc.wireSubtitleUsd}</p>
         </div>
       </div>
 
@@ -150,21 +213,30 @@ export function WireTransferPanel({
           {sc.wireTotalToPay}
         </p>
         <p className="mt-1 text-2xl font-bold text-terminal-text">
-          {displayCurrency} {wire.totalUsd.toFixed(2)}
+          USD {wire.totalUsd.toFixed(2)}
         </p>
         <p className="mt-0.5 text-[11px] text-terminal-muted">
-          {sc.wireReceiveNote.replace('{amount}', amountUsd.toFixed(2))}
+          {mode === 'deposit'
+            ? sc.walletReceivesUsdc.replace('{amount}', amountUsd.toFixed(2))
+            : sc.wireReceiveNote.replace('{amount}', amountUsd.toFixed(2))}
         </p>
+        {payCurrency !== 'USD' ? (
+          <p className="mt-1 text-[11px] text-terminal-muted">
+            {sc.wireLocalPayHint
+              .replace('{currency}', payCurrency)
+              .replace('{amount}', payAmount.toFixed(2))}
+          </p>
+        ) : null}
       </div>
 
       <PaymentFeeBreakdown
         amountUsd={wire.faceUsdc || amountUsd}
         totalUsd={wire.totalUsd}
         feeLines={wire.feeLines}
-        displayCurrency={wire.displayCurrency}
+        displayCurrency="USD"
         defaultOpen
-        gatewayChargedBy="Bridge"
-        fxChargedBy="Bridge on-ramp"
+        gatewayChargedBy={fb.chargedByPaymentProcessor}
+        fxChargedBy={fb.chargedByUsdcConversion}
         mode={mode}
       />
 
@@ -172,12 +244,6 @@ export function WireTransferPanel({
         <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{vaError}</p>
       ) : null}
 
-      {/**
-       * Say it when the account is a demo one. The simulated payload is a
-       * plausible-looking US account, and this banner used to be suppressed for
-       * exactly that case, so the only difference between real instructions and
-       * details that lead nowhere was invisible on screen.
-       */}
       {vaError === 'SIMULATED_VA' ? (
         <p className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">
           {pg.bridgeSimulatedNotice}
@@ -218,20 +284,28 @@ export function WireTransferPanel({
         </div>
       ) : null}
 
+      {!instructions && !kyc && !vaError ? (
+        <div className="flex items-center gap-2 rounded-xl border border-terminal-border bg-terminal-bg px-4 py-3 text-xs text-terminal-muted">
+          <Loader2 size={14} className="animate-spin text-terminal-primary" />
+          {sc.wireLoadingAccount}
+        </div>
+      ) : null}
+
       {instructions ? (
         <div className="space-y-2 rounded-xl border border-terminal-border bg-terminal-bg p-4">
           <p className="text-xs font-semibold text-terminal-text">{sc.wireBankInstructionsTitle}</p>
+          <p className="text-[11px] text-terminal-muted">{sc.wireBankInstructionsHint}</p>
           {instructionRows.map(([label, value]) =>
             value && value !== '—' ? (
-              <div key={label} className="flex items-center justify-between gap-2 text-xs">
-                <span className="text-terminal-muted">{label}</span>
+              <div key={label} className="flex items-start justify-between gap-2 text-xs">
+                <span className="shrink-0 text-terminal-muted">{label}</span>
                 <button
                   type="button"
                   onClick={() => copyField(label, value)}
-                  className="inline-flex max-w-[65%] items-center gap-1 break-all text-right font-mono text-terminal-text"
+                  className="inline-flex max-w-[70%] items-start gap-1 break-all text-right font-mono text-terminal-text"
                 >
                   {value}
-                  <Copy size={12} className="shrink-0" />
+                  <Copy size={12} className="mt-0.5 shrink-0" />
                   {copied === label ? <span className="text-terminal-success">{pg.copied}</span> : null}
                 </button>
               </div>
@@ -260,7 +334,6 @@ export function WireTransferPanel({
           </button>
         </div>
       ) : null}
-
     </section>
   );
 }
@@ -291,14 +364,6 @@ function MacroTransferSection({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [referenceId]);
 
-  const total =
-    wire.displayCurrency === 'USD'
-      ? `USD ${wire.totalUsd.toFixed(2)}`
-      : new Intl.NumberFormat('es-AR', {
-          style: 'currency',
-          currency: wire.displayCurrency
-        }).format(wire.totalLocal);
-
   return (
     <section className="space-y-4 rounded-xl border border-terminal-border bg-terminal-card p-5">
       <div className="flex items-center gap-3">
@@ -307,7 +372,7 @@ function MacroTransferSection({
         </div>
         <div>
           <h3 className="text-sm font-semibold text-terminal-text">{sc.wireTitle}</h3>
-          <p className="mt-0.5 text-xs text-terminal-muted">Transferencia 3.0 · DEBIN · Banco Macro</p>
+          <p className="mt-0.5 text-xs text-terminal-muted">{sc.wireMacroSubtitle}</p>
         </div>
       </div>
 
@@ -315,20 +380,31 @@ function MacroTransferSection({
         <p className="text-[10px] font-semibold uppercase tracking-widest text-terminal-muted">
           {sc.wireTotalToPay}
         </p>
-        <p className="mt-1 text-2xl font-bold text-terminal-text">{total}</p>
-        <p className="mt-0.5 text-[11px] text-terminal-muted">
-          {sc.wireReceiveNote.replace('{amount}', amountUsd.toFixed(2))}
+        <p className="mt-1 text-2xl font-bold text-terminal-text">
+          USD {wire.totalUsd.toFixed(2)}
         </p>
+        <p className="mt-0.5 text-[11px] text-terminal-muted">
+          {mode === 'deposit'
+            ? sc.walletReceivesUsdc.replace('{amount}', amountUsd.toFixed(2))
+            : sc.wireReceiveNote.replace('{amount}', amountUsd.toFixed(2))}
+        </p>
+        {wire.displayCurrency === 'USD' && wire.totalLocal > 0 && wire.totalLocal !== wire.totalUsd ? (
+          <p className="mt-1 text-[11px] text-terminal-muted">
+            {sc.wireLocalPayHint
+              .replace('{currency}', 'ARS')
+              .replace('{amount}', wire.totalLocal.toFixed(2))}
+          </p>
+        ) : null}
       </div>
 
       <PaymentFeeBreakdown
         amountUsd={wire.faceUsdc || amountUsd}
         totalUsd={wire.totalUsd}
         feeLines={wire.feeLines}
-        displayCurrency={wire.displayCurrency}
+        displayCurrency="USD"
         defaultOpen
-        gatewayChargedBy="Banco Macro"
-        fxChargedBy="On-ramp USDC Base"
+        gatewayChargedBy={sc.feeBreakdown.chargedByPaymentProcessor}
+        fxChargedBy={sc.feeBreakdown.chargedByUsdcConversion}
         mode={mode}
       />
 
@@ -339,8 +415,8 @@ function MacroTransferSection({
       <MacroClickPayButton
         referenceId={referenceId}
         referenceKind="cart"
-        amountUsd={wire.totalUsd}
-        currency={wire.displayCurrency === 'ARS' ? 'ARS' : 'USD'}
+        amountUsd={wire.totalLocal > 0 ? wire.totalLocal : wire.totalUsd}
+        currency={wire.totalLocal > 0 && wire.totalLocal !== wire.totalUsd ? 'ARS' : 'USD'}
         onError={setError}
       />
     </section>

@@ -2940,6 +2940,13 @@ export const en = {
     cardPrivyHint: "Pay by card via Privy. Privy automatically routes to Stripe, MoonPay, Coinbase or Bridge based on your country.",
     wireTitle: "Bank transfer",
     wireSubtitle: "Wire or ACH to the virtual account. Include the reference exactly as shown.",
+    wireSubtitleUsd:
+      "Transfer USD to the account below. Include the reference exactly as shown.",
+    wireMacroSubtitle: "Bank transfer · converted to USDC on Base",
+    wireLoadingAccount: "Preparing destination account details…",
+    wireBankInstructionsHint:
+      "Use these exact details. Without the correct reference the deposit will not credit.",
+    wireLocalPayHint: "At the bank you will pay {amount} {currency}.",
     fiatWalletErrorPreparing: "We couldn't prepare the payment. Please try again.",
     fiatWalletPaymentReceivedTitle: "Payment received!",
     fiatWalletPaymentReceivedBody: "We're confirming the deposit to your account.",
@@ -3150,6 +3157,8 @@ export const en = {
       chargedBySanova: 'Sanova (asset / deposit)',
       chargedBySanovaWallet: 'Sanova (wallet funding)',
       chargedByGateway: 'Payment gateway',
+      chargedByPaymentProcessor: 'Payment processor',
+      chargedByUsdcConversion: 'Conversion to USDC on Base',
       chargedByBase: 'Base network',
       chargedByUserPaysUsdc: 'Base · deducted from your USDC',
       chargedByFx: 'FX / on-ramp'
