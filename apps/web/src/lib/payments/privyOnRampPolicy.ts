@@ -1,20 +1,34 @@
 import { normalizePaymentCountry } from './paymentCountry';
 export const PRIVY_ON_RAMP_OPTION_ID = 'privy_on_ramp';
 
+/**
+ * Fiat currencies available with Privy's default Stripe + MoonPay setup
+ * (no Meld KYB). Asking for anything else — e.g. ARS — returns
+ * "Unable to get quotes / Unsupported currency".
+ *
+ * See Privy docs: Stripe/MoonPay unlock USD, EUR, AUD, BRL by default;
+ * the broader list needs Meld configured in the Privy Dashboard.
+ */
+const PRIVY_DEFAULT_PROVIDER_FIATS = new Set(['usd', 'eur', 'aud', 'brl']);
+
+/**
+ * Preferred fiat source by investor country. Values outside
+ * PRIVY_DEFAULT_PROVIDER_FIATS are remapped to USD so the quote call succeeds.
+ */
 const PRIVY_FIAT_BY_COUNTRY: Record<string, string> = {
-  AR: 'ars',
-  MX: 'mxn',
+  AR: 'usd',
+  MX: 'usd',
   BR: 'brl',
-  IN: 'inr',
+  IN: 'usd',
   US: 'usd',
   EU: 'eur',
-  CN: 'cny',
-  GB: 'gbp',
-  CA: 'cad',
+  CN: 'usd',
+  GB: 'eur',
+  CA: 'usd',
   AU: 'aud',
-  CO: 'cop',
-  CL: 'clp',
-  SG: 'sgd'
+  CO: 'usd',
+  CL: 'usd',
+  SG: 'usd'
 };
 
 export function isPrivyOnRampConfigured(): boolean {
@@ -28,7 +42,8 @@ export function shouldOfferPrivyOnRampForCountry(_country: string): boolean {
 
 export function privyFiatAssetForCountry(country: string): string {
   const normalized = normalizePaymentCountry(country);
-  return PRIVY_FIAT_BY_COUNTRY[normalized] ?? 'usd';
+  const preferred = PRIVY_FIAT_BY_COUNTRY[normalized] ?? 'usd';
+  return PRIVY_DEFAULT_PROVIDER_FIATS.has(preferred) ? preferred : 'usd';
 }
 
 /** Base mainnet CAIP-2 chain id for Privy fiat on-ramp destination. */
@@ -42,6 +57,8 @@ export function resolvePrivyFiatOnRampSource(country: string): {
   defaultAsset: string;
 } {
   const defaultAsset = privyFiatAssetForCountry(country);
-  const assets = [...new Set([defaultAsset, ...GLOBAL_FIAT_FALLBACKS])];
+  const assets = [...new Set([defaultAsset, ...GLOBAL_FIAT_FALLBACKS])].filter((asset) =>
+    PRIVY_DEFAULT_PROVIDER_FIATS.has(asset)
+  );
   return { assets, defaultAsset };
 }

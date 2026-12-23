@@ -7,18 +7,22 @@ import {
 } from './privyOnRampPolicy';
 
 describe('privyOnRampPolicy', () => {
-  it('maps Argentina to ARS', () => {
-    expect(privyFiatAssetForCountry('AR')).toBe('ars');
+  it('maps Argentina to USD (ARS needs Meld KYB Privy does not have yet)', () => {
+    expect(privyFiatAssetForCountry('AR')).toBe('usd');
   });
 
-  it('builds source assets with country default and global fallbacks', () => {
+  it('builds source assets with country default and global fallbacks, never ARS', () => {
     expect(resolvePrivyFiatOnRampSource('AR')).toEqual({
-      assets: ['ars', 'usd', 'eur'],
-      defaultAsset: 'ars'
+      assets: ['usd', 'eur'],
+      defaultAsset: 'usd'
     });
     expect(resolvePrivyFiatOnRampSource('GB')).toEqual({
-      assets: ['gbp', 'usd', 'eur'],
-      defaultAsset: 'gbp'
+      assets: ['eur', 'usd'],
+      defaultAsset: 'eur'
+    });
+    expect(resolvePrivyFiatOnRampSource('BR')).toEqual({
+      assets: ['brl', 'usd', 'eur'],
+      defaultAsset: 'brl'
     });
   });
 
