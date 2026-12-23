@@ -409,7 +409,7 @@ export function FiatWalletPanel({
           feeBps={fiatWallet.feeBps}
           feeLines={fiatWallet.feeLines}
           displayCurrency={fiatWallet.displayCurrency}
-          defaultOpen
+          defaultOpen={mode !== 'deposit'}
           providerLabel="Mercado Pago"
           gatewayChargedBy="Mercado Pago"
           fxChargedBy="On-ramp USDC Base"
@@ -565,7 +565,7 @@ export function FiatWalletPanel({
           feeBps={fiatWallet.feeBps}
           feeLines={fiatWallet.feeLines}
           displayCurrency={fiatWallet.displayCurrency}
-          defaultOpen
+          defaultOpen={mode !== 'deposit'}
           providerLabel="Pix · Mercado Pago"
           gatewayChargedBy="Mercado Pago Pix"
           fxChargedBy="On-ramp USDC Base"

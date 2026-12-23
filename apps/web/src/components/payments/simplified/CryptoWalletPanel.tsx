@@ -1493,7 +1493,7 @@ export function CryptoWalletPanel({
         providerLabel="Base USDC"
         networkFeeUsd={includedGasUsdc}
         networkFeeIncluded
-        defaultOpen
+        defaultOpen={mode !== 'deposit'}
         gatewayChargedBy="Base USDC"
         gasChargedBy={sc.feeBreakdown.chargedByUserPaysUsdc}
         mode={mode}

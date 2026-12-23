@@ -102,7 +102,7 @@ export function RipioCheckoutPanel({ amountUsd, ripio, mode = 'purchase', ensure
           totalUsd={ripio.totalUsd}
           feeLines={ripio.feeLines}
           displayCurrency={displayCurrency}
-          defaultOpen
+          defaultOpen={mode !== 'deposit'}
           gatewayChargedBy="Ripio"
           fxChargedBy="Ripio on-ramp"
           mode={mode}

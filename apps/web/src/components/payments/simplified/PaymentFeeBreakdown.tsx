@@ -17,7 +17,7 @@ type Props = {
   feeLines?: CheckoutFeeLine[];
   /** Display currency for fee line amounts (defaults to USD). */
   displayCurrency?: string;
-  /** Start expanded so gas/fees are visible without an extra tap. */
+  /** Start expanded. Default is collapsed so Mi dinero stays simple. */
   defaultOpen?: boolean;
   /** Who charges the gateway fee (Mercado Pago, Banco Macro, Bridge, etc.) */
   gatewayChargedBy?: string;
@@ -87,7 +87,8 @@ export function PaymentFeeBreakdown({
   const t = useTranslation();
   const fb = t.simplifiedCheckout.feeBreakdown;
   const isDeposit = mode === 'deposit';
-  const [open, setOpen] = useState(defaultOpen || networkFeeUsd > 0 || Boolean(feeLines?.length));
+  // Stay collapsed unless the caller opts in — fee lines must not force-open.
+  const [open, setOpen] = useState(defaultOpen);
 
   const investment = roundUsdc(amountUsd);
   const networkFee = roundUsdc(Math.max(0, networkFeeUsd));

@@ -234,7 +234,7 @@ export function WireTransferPanel({
         totalUsd={wire.totalUsd}
         feeLines={wire.feeLines}
         displayCurrency="USD"
-        defaultOpen
+        defaultOpen={mode !== 'deposit'}
         gatewayChargedBy={fb.chargedByPaymentProcessor}
         fxChargedBy={fb.chargedByUsdcConversion}
         mode={mode}
@@ -402,7 +402,7 @@ function MacroTransferSection({
         totalUsd={wire.totalUsd}
         feeLines={wire.feeLines}
         displayCurrency="USD"
-        defaultOpen
+        defaultOpen={mode !== 'deposit'}
         gatewayChargedBy={sc.feeBreakdown.chargedByPaymentProcessor}
         fxChargedBy={sc.feeBreakdown.chargedByUsdcConversion}
         mode={mode}
