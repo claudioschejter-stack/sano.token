@@ -7,7 +7,7 @@ import {
   Loader2,
   ShoppingBag
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { formatMessage } from '../../i18n';
 import { createIntlFormatters } from '../../i18n/formatters';
@@ -206,6 +206,9 @@ export function PlatformWalletView({
     return () => window.clearInterval(id);
   }, [activeTab, loadOnChain]);
 
+  const refCacheRef = useRef(refCache);
+  refCacheRef.current = refCache;
+
   const ensureReference = useCallback<EnsureCheckoutReference>(
     async (method, rail, options?: EnsureCheckoutReferenceOptions) => {
       if (!Number.isFinite(amountUsd) || amountUsd <= 0) {
@@ -213,7 +216,7 @@ export function PlatformWalletView({
       }
       const paymentOptionId = options?.paymentOptionId?.trim() || undefined;
       const cacheKey = `${method}:${rail ?? ''}:${paymentOptionId ?? 'default'}:${amountUsd.toFixed(2)}`;
-      const cached = options?.forceRefresh ? null : refCache[cacheKey];
+      const cached = options?.forceRefresh ? null : refCacheRef.current[cacheKey];
       if (cached) {
         return cached;
       }
@@ -252,7 +255,7 @@ export function PlatformWalletView({
       setRefCache((prev) => ({ ...prev, [cacheKey]: resolved }));
       return resolved;
     },
-    [amountUsd, checklist?.walletAddress, refCache, w.errorDepositCreate]
+    [amountUsd, checklist?.walletAddress, w.errorDepositCreate]
   );
 
   useEffect(() => {

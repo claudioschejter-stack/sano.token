@@ -1,7 +1,7 @@
 import { getStablecoinNetwork } from './stablecoinNetworks';
-import { mercadoPagoAccessToken } from './mercadoPagoClient';
-import { isMercadoPagoPixConfigured } from './mercadoPagoPix/config';
 import { getBridgeApiKey } from './bridgeClient';
+import { isMercadoPagoPixConfigured } from './mercadoPagoPix/config';
+import { isMercadoPagoQrConfigured } from './mercadoPagoQr/config';
 import { ripioConfigured } from './ripioClient';
 import { isMacroClickConfigured } from './macroClick/config';
 import { resolveFiatRail } from './fiatRailPolicy';
@@ -349,7 +349,8 @@ function bridgeApiConfigured(): boolean {
 }
 
 function fiatConfiguredForCountry(country: string): boolean {
-  if (country === 'AR') return Boolean(mercadoPagoAccessToken());
+  // AR needs the Orders QR (POS + access token), not just a Checkout preference.
+  if (country === 'AR') return isMercadoPagoQrConfigured();
   if (country === 'BR') return isMercadoPagoPixConfigured();
   return false;
 }

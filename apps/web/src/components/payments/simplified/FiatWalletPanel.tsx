@@ -65,7 +65,8 @@ export function FiatWalletPanel({
 
   const onFundedRef = useRef(onFunded);
   onFundedRef.current = onFunded;
-  const createdRef = useRef(false);
+  const ensureReferenceRef = useRef(ensureReference);
+  ensureReferenceRef.current = ensureReference;
 
   const [confirmed, setConfirmed] = useState(false);
 
@@ -73,23 +74,31 @@ export function FiatWalletPanel({
   const [qrOrder, setQrOrder] = useState<DynamicQrState | null>(null);
   const [qrLoading, setQrLoading] = useState(false);
   const [qrError, setQrError] = useState<string | null>(null);
+  const [qrRetryKey, setQrRetryKey] = useState(0);
 
   useEffect(() => {
-    if (!isAR || !ensureReference || createdRef.current) return;
-    createdRef.current = true;
+    if (!isAR || !ensureReferenceRef.current) return;
     let cancelled = false;
     setQrLoading(true);
     setQrError(null);
+    setQrOrder(null);
 
     void (async () => {
-      const ref = await ensureReference('LOCAL_RAIL', 'mercadopago_qr');
-      if (cancelled) return;
-      if (!ref) {
-        setQrError(sc.fiatWalletErrorPreparing);
-        setQrLoading(false);
+      const ensure = ensureReferenceRef.current;
+      if (!ensure) {
+        if (!cancelled) {
+          setQrError(sc.fiatWalletErrorPreparing);
+          setQrLoading(false);
+        }
         return;
       }
       try {
+        const ref = await ensure('LOCAL_RAIL', 'mercadopago_qr');
+        if (cancelled) return;
+        if (!ref) {
+          setQrError(sc.fiatWalletErrorPreparing);
+          return;
+        }
         const res = await fetch('/api/payments/qr', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'X-Idempotency-Key': crypto.randomUUID() },
@@ -107,8 +116,15 @@ export function FiatWalletPanel({
         };
         if (cancelled) return;
         if (!res.ok || !data.order) {
-          setQrError(data.error === 'MP_EXTERNAL_POS_ID_NOT_CONFIGURED' ? 'MP_QR_NOT_CONFIGURED' : (data.error ?? 'QR_CREATE_FAILED'));
-          setQrLoading(false);
+          setQrError(
+            data.error === 'MP_EXTERNAL_POS_ID_NOT_CONFIGURED' || data.error === 'MP_QR_NOT_CONFIGURED'
+              ? 'MP_QR_NOT_CONFIGURED'
+              : (data.error ?? 'QR_CREATE_FAILED')
+          );
+          return;
+        }
+        if (!data.order.qrData) {
+          setQrError('QR_CREATE_FAILED');
           return;
         }
         setQrOrder({ orderId: data.order.orderId, qrData: data.order.qrData, status: data.order.status });
@@ -122,8 +138,11 @@ export function FiatWalletPanel({
     return () => {
       cancelled = true;
     };
+    // Re-create when the ARS total changes or the investor retries. Keep
+    // ensureReference via ref so cache updates do not cancel mid-flight and
+    // leave the spinner stuck on "Generando tu QR…".
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isAR, ensureReference]);
+  }, [isAR, fiatWallet.totalLocal, qrRetryKey]);
 
   useEffect(() => {
     if (!qrOrder || confirmed) return;
@@ -158,21 +177,28 @@ export function FiatWalletPanel({
   const [copiedPix, setCopiedPix] = useState(false);
 
   useEffect(() => {
-    if (!isBR || !ensureReference || createdRef.current) return;
-    createdRef.current = true;
+    if (!isBR || !ensureReferenceRef.current) return;
     let cancelled = false;
     setPixLoading(true);
     setPixError(null);
+    setPixPayment(null);
 
     void (async () => {
-      const ref = await ensureReference('LOCAL_RAIL', 'pix');
-      if (cancelled) return;
-      if (!ref) {
-        setPixError(sc.fiatWalletErrorPreparing);
-        setPixLoading(false);
+      const ensure = ensureReferenceRef.current;
+      if (!ensure) {
+        if (!cancelled) {
+          setPixError(sc.fiatWalletErrorPreparing);
+          setPixLoading(false);
+        }
         return;
       }
       try {
+        const ref = await ensure('LOCAL_RAIL', 'pix');
+        if (cancelled) return;
+        if (!ref) {
+          setPixError(sc.fiatWalletErrorPreparing);
+          return;
+        }
         const res = await fetch('/api/payments/pix', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'X-Idempotency-Key': crypto.randomUUID() },
@@ -189,7 +215,6 @@ export function FiatWalletPanel({
         if (cancelled) return;
         if (!res.ok || !data.payment) {
           setPixError(data.error ?? 'PIX_CREATE_FAILED');
-          setPixLoading(false);
           return;
         }
         setPixPayment(data.payment);
@@ -204,7 +229,7 @@ export function FiatWalletPanel({
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isBR, ensureReference]);
+  }, [isBR, fiatWallet.totalLocal]);
 
   useEffect(() => {
     if (!pixPayment || confirmed) return;
@@ -385,8 +410,15 @@ export function FiatWalletPanel({
             </div>
           </div>
         ) : qrError ? (
-          <div className="rounded-lg border border-red-500/30 bg-red-900/20 px-3 py-2.5">
+          <div className="space-y-2 rounded-lg border border-red-500/30 bg-red-900/20 px-3 py-2.5">
             <p className="text-xs font-medium text-red-400">{qrError}</p>
+            <button
+              type="button"
+              onClick={() => setQrRetryKey((n) => n + 1)}
+              className="text-xs font-semibold text-terminal-primary underline"
+            >
+              {t.error.retry}
+            </button>
           </div>
         ) : null}
 
