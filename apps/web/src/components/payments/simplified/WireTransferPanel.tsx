@@ -93,6 +93,7 @@ export function WireTransferPanel({
         wire={wire}
         amountUsd={amountUsd}
         referenceId={referenceId}
+        mode={mode}
         onPending={onPending}
       />
     );
@@ -272,11 +273,13 @@ function MacroTransferSection({
   wire,
   amountUsd,
   referenceId,
+  mode = 'purchase',
   onPending
 }: {
   wire: SimplifiedWireMethod;
   amountUsd: number;
   referenceId: string;
+  mode?: 'deposit' | 'purchase';
   onPending?: () => void;
 }) {
   const t = useTranslation();
