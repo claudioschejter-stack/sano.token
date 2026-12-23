@@ -6,11 +6,13 @@ import { usePrivyEmbeddedWallet } from './usePrivyEmbeddedWallet';
 import { usePrivyWalletLink } from './usePrivyWalletLink';
 import {
   PRIVY_FIAT_ONRAMP_BASE_CHAIN,
-  resolvePrivyFiatOnRampSource
+  preferredPrivyCardProviderForCountry,
+  resolvePrivyFiatOnRampSource,
+  type PrivyCardOnRampProvider
 } from '../lib/payments/privyOnRampPolicy';
 import { DEFAULT_BASE_USDC_TOKEN_ADDRESS } from '../lib/payments/stablecoinNetworks';
 
-export type GlobalOnRampProvider = 'stripe' | 'moonpay' | 'coinbase';
+export type GlobalOnRampProvider = PrivyCardOnRampProvider;
 
 export type StartGlobalRetailOnRampInput = {
   amountUsd: number;
@@ -54,7 +56,8 @@ export function useGlobalRetailOnRamp() {
         throw new Error('PRIVY_WALLET_REQUIRED');
       }
 
-      const preferredProvider = input.preferredProvider ?? 'stripe';
+      const preferredProvider =
+        input.preferredProvider ?? preferredPrivyCardProviderForCountry(input.countryCode);
       const fiatSource = resolvePrivyFiatOnRampSource(input.countryCode);
       const amount = input.amountUsd.toFixed(2);
 

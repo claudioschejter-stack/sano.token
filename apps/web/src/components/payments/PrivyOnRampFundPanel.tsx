@@ -10,6 +10,7 @@ import { usePrivyVaultDeposit } from '../../hooks/usePrivyVaultDeposit';
 import { useTranslation } from '../../i18n/LocaleProvider';
 import {
   PRIVY_FIAT_ONRAMP_BASE_CHAIN,
+  preferredPrivyCardProviderForCountry,
   resolvePrivyFiatOnRampSource
 } from '../../lib/payments/privyOnRampPolicy';
 import { DEFAULT_BASE_USDC_TOKEN_ADDRESS } from '../../lib/payments/stablecoinNetworks';
@@ -70,6 +71,10 @@ export function PrivyOnRampFundPanel({
 
   const country = useMemo(() => resolveCountry(metadata), [metadata]);
   const fiatSource = useMemo(() => resolvePrivyFiatOnRampSource(country), [country]);
+  const preferredProvider = useMemo(
+    () => preferredPrivyCardProviderForCountry(country),
+    [country]
+  );
   const fiatAsset = useMemo(() => {
     if (typeof metadata?.fiatAsset === 'string' && metadata.fiatAsset.trim()) {
       return metadata.fiatAsset.trim().toLowerCase();
@@ -106,8 +111,8 @@ export function PrivyOnRampFundPanel({
       const sourceAssets = fiatSource.assets as Parameters<typeof fund>[0]['source']['assets'];
       const defaultAsset = fiatAsset as Parameters<typeof fund>[0]['source']['defaultAsset'];
 
-      // Prefer Stripe card form (no MoonPay account login). If Stripe has no
-      // quote for this country/amount, Privy falls back to other enabled rails.
+      // Country-aware provider: Coinbase for AR/LatAm, Stripe elsewhere.
+      // Privy falls back if the preferred provider has no quote.
       let fundStatus: string | null = null;
       try {
         const depositResult = await depositFunds({
@@ -123,7 +128,7 @@ export function PrivyOnRampFundPanel({
             },
             environment: 'production',
             defaultAmount: amount,
-            preferredProvider: 'stripe',
+            preferredProvider,
             preferredPaymentMethod: 'CREDIT_DEBIT_CARD'
           }
         });
@@ -150,7 +155,7 @@ export function PrivyOnRampFundPanel({
           },
           defaultAmount: amount,
           environment: 'production',
-          preferredProvider: 'stripe',
+          preferredProvider,
           preferredPaymentMethod: 'CREDIT_DEBIT_CARD'
         });
         fundStatus = fundResult.status;
@@ -191,6 +196,7 @@ export function PrivyOnRampFundPanel({
     ensureReady,
     fiatAsset,
     fiatSource.assets,
+    preferredProvider,
     fund,
     fundWalletOnly,
     linkPrivyWallet,

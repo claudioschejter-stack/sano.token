@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   PRIVY_FIAT_ONRAMP_BASE_CHAIN,
+  preferredPrivyCardProviderForCountry,
   privyFiatAssetForCountry,
   resolvePrivyFiatOnRampSource,
   shouldOfferPrivyOnRampForCountry
@@ -35,5 +36,12 @@ describe('privyOnRampPolicy', () => {
     process.env.NEXT_PUBLIC_PRIVY_APP_ID = 'privy-test';
     expect(shouldOfferPrivyOnRampForCountry('AR')).toBe(true);
     delete process.env.EBANX_API_KEY;
+  });
+
+  it('prefers Coinbase for Argentina and Stripe for US/EU', () => {
+    expect(preferredPrivyCardProviderForCountry('AR')).toBe('coinbase');
+    expect(preferredPrivyCardProviderForCountry('BR')).toBe('coinbase');
+    expect(preferredPrivyCardProviderForCountry('US')).toBe('stripe');
+    expect(preferredPrivyCardProviderForCountry('EU')).toBe('stripe');
   });
 });

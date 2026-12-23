@@ -46,7 +46,7 @@ export function GlobalRetailOnRampPanel({
         disabled={!privyReady || busy || amountUsd <= 0}
         onClick={() => {
           setBusy(true);
-          void startOnRamp({ amountUsd, countryCode, preferredProvider: 'stripe' })
+          void startOnRamp({ amountUsd, countryCode })
             .then(() => onFunded?.())
             .catch((error) => {
               const message = error instanceof Error ? error.message : 'PRIVY_FUND_FAILED';
