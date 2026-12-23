@@ -544,7 +544,7 @@ export async function resolveCheckoutBestRoutes(input: {
     stablecoinNetwork: 'BASE'
   };
 
-  // --- Card: Macro when collecting in-country; otherwise Privy card on-ramp ---
+  // --- Card: Privy on-ramp first (card → USDC Base); Macro only as fallback ---
   const macroReady = isMacroClickConfigured();
   const cardRail = resolveFiatRail({
     country: c,
@@ -553,10 +553,11 @@ export async function resolveCheckoutBestRoutes(input: {
     bridgeConfigured: bridgeApiConfigured()
   });
   const privyCardReady = isPrivyOnRampConfigured();
-  const useMacroCard = cardRail.provider === 'macro_click' && cardRail.configured;
-  const usePrivyCard = !useMacroCard && privyCardReady;
-  const cardFeeBps = useMacroCard ? FEES.macro_card : FEES.privy_card;
-  const cardOnrampBps = useMacroCard ? ONRAMP_BPS : ONRAMP_BPS;
+  const usePrivyCard = privyCardReady;
+  const useMacroCard =
+    !usePrivyCard && cardRail.provider === 'macro_click' && cardRail.configured;
+  const cardFeeBps = usePrivyCard ? FEES.privy_card : FEES.macro_card;
+  const cardOnrampBps = ONRAMP_BPS;
   const cardGross = buyerPaysFromFace({
     faceUsdc,
     collectorBps: cardFeeBps,
@@ -564,8 +565,8 @@ export async function resolveCheckoutBestRoutes(input: {
     fxBufferBps: FX_BUFFER_BPS
   });
   const card: SimplifiedCardMethod = {
-    provider: useMacroCard ? 'macro_click' : 'privy',
-    configured: useMacroCard || usePrivyCard,
+    provider: usePrivyCard ? 'privy' : 'macro_click',
+    configured: usePrivyCard || useMacroCard,
     faceUsdc,
     totalUsd: round2(cardGross.totalUsd),
     totalLocal: round2(cardGross.totalUsd),

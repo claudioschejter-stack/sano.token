@@ -21,11 +21,9 @@ type Props = {
 /**
  * Debit / credit card lane.
  *
- * Prefers Macro hosted checkout when credentials are live (local ARS card rail +
- * Ripio on-ramp to treasury). Falls back to Privy card / Apple Pay on-ramp so the
- * lane stays available while Macro is being configured. Preview is always in USD
- * and includes card + on-ramp fees paid by the buyer; treasury still expects the
- * face token USDC.
+ * Prefers Privy card / Apple Pay on-ramp (card → USDC on Base into the Sanova
+ * wallet). Falls back to Macro hosted checkout only when Privy is unavailable.
+ * Preview is always in USD and includes card + on-ramp fees paid by the buyer.
  */
 export function CardPaymentPanel({
   card,
