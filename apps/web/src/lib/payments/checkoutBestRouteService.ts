@@ -1,7 +1,7 @@
 import { getStablecoinNetwork } from './stablecoinNetworks';
 import { getBridgeApiKey } from './bridgeClient';
+import { mercadoPagoAccessToken } from './mercadoPagoClient';
 import { isMercadoPagoPixConfigured } from './mercadoPagoPix/config';
-import { isMercadoPagoQrConfigured } from './mercadoPagoQr/config';
 import { ripioConfigured } from './ripioClient';
 import { isMacroClickConfigured } from './macroClick/config';
 import { resolveFiatRail } from './fiatRailPolicy';
@@ -349,8 +349,10 @@ function bridgeApiConfigured(): boolean {
 }
 
 function fiatConfiguredForCountry(country: string): boolean {
-  // AR needs the Orders QR (POS + access token), not just a Checkout preference.
-  if (country === 'AR') return isMercadoPagoQrConfigured();
+  // Show the virtual-wallet lane when Mercado Pago credentials exist.
+  // QR creation still requires MP_EXTERNAL_POS_ID and surfaces a clear error
+  // inside FiatWalletPanel if the POS is missing — do not hide the lane.
+  if (country === 'AR') return Boolean(mercadoPagoAccessToken());
   if (country === 'BR') return isMercadoPagoPixConfigured();
   return false;
 }
