@@ -145,9 +145,16 @@ export function PlatformWalletView({
     return Number.isFinite(n) && n > 0 ? n : 0;
   }, [depositAmount]);
 
-  const available = Number(wallet?.account.available ?? 0);
+  const ledgerAvailable = Number(wallet?.account.available ?? 0);
   const reserved = Number(wallet?.account.reserved ?? 0);
-  const ledgerTotal = Number(wallet?.account.balance ?? 0);
+  /** Spendable USDC in the investor Privy wallet on Base. */
+  const availableUsdc = onChainUsdc ?? 0;
+
+  const formatUsdc = (value: number) =>
+    `${new Intl.NumberFormat(intlLocale, {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 6
+    }).format(value)} USDC`;
 
   const loadWallet = useCallback(async () => {
     setIsLoadingWallet(true);
@@ -292,27 +299,63 @@ export function PlatformWalletView({
   };
 
   const submitCryptoWithdrawal = async () => {
-    if (!wallet) return;
     const destinationAddress = selectedWalletAddress ?? checklist?.walletAddress?.trim();
     if (!destinationAddress) {
       setError(tw.walletNotLinked);
       return;
     }
-    if (available <= 0) {
+    if (availableUsdc <= 0) {
       setError(w.errorNoBalance);
       return;
     }
-    await submitWithdrawal({
-      amountUsd: available,
-      method: 'STABLECOIN',
-      destinationAddress,
-      stablecoinNetwork: 'BASE'
-    });
+
+    setStatus('withdrawing');
+    setError(null);
+    setSuccess(null);
+    try {
+      const response = await fetch('/api/wallet/privy-usdc-withdrawals', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          amountUsdc: availableUsdc,
+          destinationAddress
+        })
+      });
+      const data = (await response.json()) as {
+        ok?: boolean;
+        error?: string;
+        withdrawal?: { netUsdc?: number; destinationAddress?: string };
+      };
+      if (!response.ok || data.ok === false) {
+        if (data.error === 'WALLET_NOT_LINKED_TO_ACCOUNT' || data.error === 'DESTINATION_ADDRESS_REQUIRED') {
+          setError(w.receiveUsdcWithdrawNeedsDestination);
+        } else if (data.error === 'INSUFFICIENT_USDC_FOR_GAS') {
+          setError(w.receiveUsdcWithdrawNeedsGas);
+        } else if (data.error === 'WITHDRAWAL_ALREADY_PENDING') {
+          setError(w.receiveUsdcWithdrawPending);
+        } else {
+          setError(w.receiveUsdcWithdrawFailed);
+        }
+        return;
+      }
+      setSuccess(
+        formatMessage(w.receiveUsdcWithdrawRequested, {
+          amount: formatUsdc(data.withdrawal?.netUsdc ?? availableUsdc).replace(' USDC', ''),
+          destination: (data.withdrawal?.destinationAddress ?? destinationAddress).slice(0, 10) + '…'
+        })
+      );
+      await loadOnChain();
+      await loadWallet();
+    } catch {
+      setError(w.receiveUsdcWithdrawFailed);
+    } finally {
+      setStatus('idle');
+    }
   };
 
   const submitFiatWithdrawal = async () => {
     if (!wallet) return;
-    if (available <= 0) {
+    if (ledgerAvailable <= 0) {
       setError(w.errorNoBalance);
       return;
     }
@@ -335,7 +378,7 @@ export function PlatformWalletView({
       return;
     }
     await submitWithdrawal({
-      amountUsd: available,
+      amountUsd: ledgerAvailable,
       method: 'FIAT',
       payoutDetails: fiatForm
     });
@@ -434,23 +477,23 @@ export function PlatformWalletView({
         </div>
       )}
 
-      {/* Saldo contable */}
+      {/* Saldo USDC on-chain (wallet Sanova) */}
       <section className="overflow-hidden rounded-2xl border border-terminal-border bg-gradient-to-br from-terminal-card via-terminal-card to-terminal-primary/10 p-5 sm:p-6">
         <p className="text-xs font-semibold uppercase tracking-[0.14em] text-terminal-muted">
           {w.kpiAvailable}
         </p>
         <p className="mt-2 font-mono text-4xl font-bold tracking-tight text-terminal-primary sm:text-5xl">
-          {formatUsd(available)}
+          {onChainUsdc == null ? '—' : formatUsdc(onChainUsdc)}
         </p>
         <p className="mt-2 text-sm text-terminal-muted">{w.kpiAvailableHint}</p>
 
-        <div className="mt-5 grid gap-3 sm:grid-cols-3">
+        <div className="mt-5 grid gap-3 sm:grid-cols-2">
           <div className="rounded-xl border border-terminal-border/70 bg-terminal-bg/60 px-3 py-3">
             <p className="text-[11px] font-medium uppercase tracking-wide text-terminal-muted">
-              {w.kpiTotal}
+              {w.kpiLedger}
             </p>
             <p className="mt-1 font-mono text-base font-semibold text-terminal-text">
-              {formatUsd(ledgerTotal)}
+              {formatUsd(ledgerAvailable)}
             </p>
           </div>
           <div className="rounded-xl border border-terminal-border/70 bg-terminal-bg/60 px-3 py-3">
@@ -459,14 +502,6 @@ export function PlatformWalletView({
             </p>
             <p className="mt-1 font-mono text-base font-semibold text-terminal-text">
               {formatUsd(reserved)}
-            </p>
-          </div>
-          <div className="rounded-xl border border-terminal-border/70 bg-terminal-bg/60 px-3 py-3">
-            <p className="text-[11px] font-medium uppercase tracking-wide text-terminal-muted">
-              {w.receiveUsdcBalanceLabel}
-            </p>
-            <p className="mt-1 font-mono text-base font-semibold text-terminal-text">
-              {onChainUsdc == null ? '—' : formatUsd(onChainUsdc)}
             </p>
           </div>
         </div>
@@ -590,7 +625,13 @@ export function PlatformWalletView({
             <p className="mt-1 text-sm text-terminal-muted">{w.withdrawAutoSubtitle}</p>
             <p className="mt-3 font-mono text-sm text-terminal-muted">
               {w.kpiAvailable}:{' '}
-              <span className="font-semibold text-terminal-text">{formatUsd(available)}</span>
+              <span className="font-semibold text-terminal-text">
+                {withdrawMode === 'crypto'
+                  ? onChainUsdc == null
+                    ? '—'
+                    : formatUsdc(onChainUsdc)
+                  : formatUsd(ledgerAvailable)}
+              </span>
             </p>
           </div>
 
@@ -655,7 +696,7 @@ export function PlatformWalletView({
 
               <button
                 type="button"
-                disabled={status === 'withdrawing' || !selectedWalletAddress || available <= 0}
+                disabled={status === 'withdrawing' || !selectedWalletAddress || availableUsdc <= 0}
                 onClick={() => void submitCryptoWithdrawal()}
                 className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-terminal-primary px-4 py-3 text-sm font-semibold text-white transition hover:bg-blue-500 disabled:opacity-60"
               >
@@ -781,7 +822,7 @@ export function PlatformWalletView({
 
               <button
                 type="button"
-                disabled={status === 'withdrawing' || available <= 0}
+                disabled={status === 'withdrawing' || ledgerAvailable <= 0}
                 onClick={() => void submitFiatWithdrawal()}
                 className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-terminal-primary px-4 py-3 text-sm font-semibold text-white transition hover:bg-blue-500 disabled:opacity-60"
               >

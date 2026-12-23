@@ -1698,10 +1698,11 @@ export const es = {
     title: 'Mi dinero',
     subtitle:
       'Depositá USDC a tu wallet Sanova, consultá el saldo contable y retirá cuando lo necesites.',
-    subtitleCompact: 'Saldo contable en plataforma, carga de USDC y retiros a wallet o banco.',
+    subtitleCompact: 'USDC en tu wallet Sanova, carga y retiros a wallet o banco.',
     buyTokens: 'Comprar tokens',
     kpiAvailable: 'Saldo disponible',
-    kpiAvailableHint: 'Saldo contable en la plataforma, listo para invertir o retirar',
+    kpiAvailableHint: 'USDC en tu wallet Sanova (Base), listo para invertir o retirar',
+    kpiLedger: 'Saldo contable',
     kpiTotal: 'Saldo total',
     kpiReserved: 'Reservado',
     depositAmountHint: 'Ingresá el monto en USDC para ver las formas de pago.',

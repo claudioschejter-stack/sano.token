@@ -1681,10 +1681,11 @@ export const en = {
     title: "My money",
     subtitle:
       "Deposit USDC to your Sanova wallet, check the platform ledger balance, and withdraw when you need to.",
-    subtitleCompact: "Platform ledger balance, USDC funding, and withdrawals to wallet or bank.",
+    subtitleCompact: "USDC in your Sanova wallet, funding, and withdrawals to wallet or bank.",
     buyTokens: "Buy tokens",
     kpiAvailable: "Available balance",
-    kpiAvailableHint: "Platform ledger balance, ready to invest or withdraw",
+    kpiAvailableHint: "USDC in your Sanova wallet (Base), ready to invest or withdraw",
+    kpiLedger: "Ledger balance",
     kpiTotal: "Total balance",
     kpiReserved: "Reserved",
     depositAmountHint: "Enter the USDC amount to see payment options.",
