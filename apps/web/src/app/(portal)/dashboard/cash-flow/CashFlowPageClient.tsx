@@ -29,12 +29,9 @@ export function CashFlowPageClient() {
   }
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6 bg-terminal-bg text-terminal-text md:space-y-8">
+    <div className="mx-auto max-w-3xl space-y-6 bg-terminal-bg text-terminal-text md:space-y-8">
       <InvestorPageHeader eyebrow={c.eyebrow} title={c.title} subtitle={c.subtitle} />
-
-      <article className="rounded-xl border border-terminal-border bg-terminal-card p-4 sm:p-6">
-        <PlatformWalletView hideHeader embedded showMarketplaceCta />
-      </article>
+      <PlatformWalletView hideHeader embedded showMarketplaceCta />
     </div>
   );
 }
