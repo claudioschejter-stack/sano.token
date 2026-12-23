@@ -64,25 +64,20 @@ export function useGlobalRetailOnRamp() {
       const fiatSource = resolvePrivyFiatOnRampSource(input.countryCode);
       const amount = input.amountUsd.toFixed(2);
 
+      // LatAm: Coinbase only — never fall through to depositFunds/fiatOnramp
+      // (those resolve to MoonPay when Coinbase/Stripe have no quote).
       if (forceCoinbaseCard) {
-        try {
-          await fundWallet({
-            address: walletAddress,
-            options: {
-              amount,
-              chain: base,
-              asset: 'USDC',
-              defaultFundingMethod: 'card',
-              card: { preferredProvider: 'coinbase' }
-            }
-          });
-          return { provider: 'useFundWallet', status: 'submitted' as const };
-        } catch (coinbaseError) {
-          const message = coinbaseError instanceof Error ? coinbaseError.message : '';
-          if (isUserCancelled(message)) {
-            throw coinbaseError;
+        await fundWallet({
+          address: walletAddress,
+          options: {
+            amount,
+            chain: base,
+            asset: 'USDC',
+            defaultFundingMethod: 'exchange',
+            card: { preferredProvider: 'coinbase' }
           }
-        }
+        });
+        return { provider: 'useFundWallet', status: 'submitted' as const };
       }
 
       try {
@@ -113,10 +108,6 @@ export function useGlobalRetailOnRamp() {
         if (isUserCancelled(message)) {
           throw depositError;
         }
-      }
-
-      if (forceCoinbaseCard) {
-        throw new Error('COINBASE_ONRAMP_UNAVAILABLE');
       }
 
       const fundResult = await fiatOnRamp({

@@ -2955,6 +2955,9 @@ export const en = {
     cardOnRampExchanging: "Exchanging USDC for tokens…",
     cardOnRampFundCta: "Fund {amount} USDC to Sanova wallet",
     cardOnRampPayCta: "Pay {amount} USD by card",
+    cardOnRampCoinbaseUnavailable:
+      "Card purchase is not enabled for your country yet. Use e-wallet or bank transfer, or ask support to enable Coinbase Onramp in Privy.",
+    cardOnRampIncomplete: "USDC purchase did not complete. Please try again.",
     wireTitle: "Bank transfer",
     wireSubtitle: "Wire or ACH to the virtual account. Include the reference exactly as shown.",
     wireSubtitleUsd:

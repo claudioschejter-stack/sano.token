@@ -116,30 +116,25 @@ export function PrivyOnRampFundPanel({
 
       let fundStatus: string | null = null;
 
-      // AR/LatAm: open Coinbase card on-ramp first. useFundWallet with
-      // preferredProvider coinbase avoids Privy's MoonPay fallback picker.
+      // AR/LatAm: Coinbase only. Never call depositFunds/useFiatOnramp here —
+      // those pick the first available quote and fall through to MoonPay when
+      // Coinbase/Stripe have no LatAm card quote. Coinbase itself must be
+      // enabled in Privy Dashboard → Funding (CDP Onramp API keys).
       if (forceCoinbaseCard) {
-        try {
-          await fundWallet({
-            address: walletAddress,
-            options: {
-              amount,
-              chain: base,
-              asset: 'USDC',
-              defaultFundingMethod: 'card',
-              card: { preferredProvider: 'coinbase' }
-            }
-          });
-          fundStatus = 'submitted';
-        } catch (coinbaseError) {
-          const message = coinbaseError instanceof Error ? coinbaseError.message : '';
-          if (isUserCancelled(message)) {
-            throw coinbaseError;
+        await fundWallet({
+          address: walletAddress,
+          options: {
+            amount,
+            chain: base,
+            asset: 'USDC',
+            // Privy routes Coinbase via the exchange funding method once CDP
+            // keys are registered; 'card' alone still lands on MoonPay.
+            defaultFundingMethod: 'exchange',
+            card: { preferredProvider: 'coinbase' }
           }
-        }
-      }
-
-      if (!fundStatus) {
+        });
+        fundStatus = 'submitted';
+      } else {
         try {
           const depositResult = await depositFunds({
             destination: {
@@ -167,27 +162,25 @@ export function PrivyOnRampFundPanel({
             throw depositError;
           }
         }
-      }
 
-      // Do not call the generic fiat on-ramp for Coinbase-preferred countries:
-      // that path often resolves to MoonPay when Stripe has no LatAm quote.
-      if (!fundStatus && !forceCoinbaseCard) {
-        const fundResult = await fund({
-          source: {
-            assets: sourceAssets,
-            defaultAsset
-          },
-          destination: {
-            asset: DEFAULT_BASE_USDC_TOKEN_ADDRESS,
-            chain: PRIVY_FIAT_ONRAMP_BASE_CHAIN,
-            address: walletAddress
-          },
-          defaultAmount: amount,
-          environment: 'production',
-          preferredProvider,
-          preferredPaymentMethod: 'CREDIT_DEBIT_CARD'
-        });
-        fundStatus = fundResult.status;
+        if (!fundStatus) {
+          const fundResult = await fund({
+            source: {
+              assets: sourceAssets,
+              defaultAsset
+            },
+            destination: {
+              asset: DEFAULT_BASE_USDC_TOKEN_ADDRESS,
+              chain: PRIVY_FIAT_ONRAMP_BASE_CHAIN,
+              address: walletAddress
+            },
+            defaultAmount: amount,
+            environment: 'production',
+            preferredProvider,
+            preferredPaymentMethod: 'CREDIT_DEBIT_CARD'
+          });
+          fundStatus = fundResult.status;
+        }
       }
 
       if (!fundStatus || !isPrivyFundComplete(fundStatus)) {
@@ -209,7 +202,13 @@ export function PrivyOnRampFundPanel({
     } catch (fundError) {
       const message = fundError instanceof Error ? fundError.message : 'PRIVY_FUND_FAILED';
       if (!isUserCancelled(message)) {
-        onError?.(message);
+        const friendly =
+          message === 'COINBASE_ONRAMP_UNAVAILABLE'
+            ? sc.cardOnRampCoinbaseUnavailable
+            : message === 'PRIVY_FUND_INCOMPLETE' || message === 'PRIVY_FUND_FAILED'
+              ? sc.cardOnRampIncomplete
+              : message;
+        onError?.(friendly);
       }
       setStep('idle');
     } finally {
@@ -235,6 +234,8 @@ export function PrivyOnRampFundPanel({
     payToTreasury,
     preferredProvider,
     ready,
+    sc.cardOnRampCoinbaseUnavailable,
+    sc.cardOnRampIncomplete,
     stablecoinNetwork,
     usesVaultDeposit,
     vaultDeposits
