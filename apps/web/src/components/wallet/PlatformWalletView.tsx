@@ -146,7 +146,6 @@ export function PlatformWalletView({
   }, [depositAmount]);
 
   const ledgerAvailable = Number(wallet?.account.available ?? 0);
-  const reserved = Number(wallet?.account.reserved ?? 0);
   /** Spendable USDC in the investor Privy wallet on Base. */
   const availableUsdc = onChainUsdc ?? 0;
 
@@ -486,25 +485,6 @@ export function PlatformWalletView({
           {onChainUsdc == null ? '—' : formatUsdc(onChainUsdc)}
         </p>
         <p className="mt-2 text-sm text-terminal-muted">{w.kpiAvailableHint}</p>
-
-        <div className="mt-5 grid gap-3 sm:grid-cols-2">
-          <div className="rounded-xl border border-terminal-border/70 bg-terminal-bg/60 px-3 py-3">
-            <p className="text-[11px] font-medium uppercase tracking-wide text-terminal-muted">
-              {w.kpiLedger}
-            </p>
-            <p className="mt-1 font-mono text-base font-semibold text-terminal-text">
-              {formatUsd(ledgerAvailable)}
-            </p>
-          </div>
-          <div className="rounded-xl border border-terminal-border/70 bg-terminal-bg/60 px-3 py-3">
-            <p className="text-[11px] font-medium uppercase tracking-wide text-terminal-muted">
-              {w.kpiReserved}
-            </p>
-            <p className="mt-1 font-mono text-base font-semibold text-terminal-text">
-              {formatUsd(reserved)}
-            </p>
-          </div>
-        </div>
       </section>
 
       {/* Tabs */}

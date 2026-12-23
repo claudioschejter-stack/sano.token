@@ -1680,7 +1680,7 @@ export const en = {
     eyebrow: "Sanova Wallet",
     title: "My money",
     subtitle:
-      "Deposit USDC to your Sanova wallet, check the platform ledger balance, and withdraw when you need to.",
+      "Deposit USDC to your Sanova wallet and withdraw when you need to.",
     subtitleCompact: "USDC in your Sanova wallet, funding, and withdrawals to wallet or bank.",
     buyTokens: "Buy tokens",
     kpiAvailable: "Available balance",

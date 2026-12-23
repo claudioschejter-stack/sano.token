@@ -1697,7 +1697,7 @@ export const es = {
     eyebrow: 'Wallet Sanova',
     title: 'Mi dinero',
     subtitle:
-      'Depositá USDC a tu wallet Sanova, consultá el saldo contable y retirá cuando lo necesites.',
+      'Depositá USDC a tu wallet Sanova y retirá cuando lo necesites.',
     subtitleCompact: 'USDC en tu wallet Sanova, carga y retiros a wallet o banco.',
     buyTokens: 'Comprar tokens',
     kpiAvailable: 'Saldo disponible',
