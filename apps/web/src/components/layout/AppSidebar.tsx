@@ -43,14 +43,12 @@ type InvestorNavConfig = {
   href: string;
   icon: LucideIcon;
   labelKey:
-    | 'home'
     | 'panel'
     | 'marketplace'
     | 'secondaryMarket'
     | 'myAssets'
     | 'investments'
-    | 'myWallet'
-    | 'cashFlow';
+    | 'myWallet';
   roles?: SystemRole[];
 };
 
@@ -109,7 +107,6 @@ const advisorNavItems: AdvisorNavConfig[] = [
 ];
 
 const investorNavItems: InvestorNavConfig[] = [
-  { href: '/', icon: Home, labelKey: 'home' },
   { href: '/dashboard', icon: LayoutDashboard, labelKey: 'panel' },
   { href: '/marketplace', icon: ShoppingBag, labelKey: 'marketplace' },
   { href: '/mercado-secundario', icon: ArrowLeftRight, labelKey: 'secondaryMarket' },
@@ -130,12 +127,6 @@ const investorNavItems: InvestorNavConfig[] = [
     icon: TrendingUp,
     labelKey: 'investments',
     roles: ['INVESTOR']
-  },
-  {
-    href: '/dashboard/cash-flow',
-    icon: Wallet,
-    labelKey: 'cashFlow',
-    roles: ['INVESTOR', 'TREASURY']
   }
 ];
 

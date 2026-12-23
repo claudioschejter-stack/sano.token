@@ -26,7 +26,7 @@ const investorItems: PortalMobileNavItem[] = [
   {
     href: '/dashboard/cash-flow',
     icon: Wallet,
-    labelKey: 'cashFlow',
+    labelKey: 'myWallet',
     matchPrefixes: ['/dashboard/cash-flow']
   }
 ];

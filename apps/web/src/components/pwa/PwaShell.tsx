@@ -186,7 +186,7 @@ export function PwaShell({ children }: Props) {
             }`}
           >
             <TrendingUp size={24} />
-            <span className="text-[10px] font-medium">{t.nav.cashFlow}</span>
+            <span className="text-[10px] font-medium">{t.nav.myWallet}</span>
           </Link>
           <Link
             href="/dashboard/settings/security"
