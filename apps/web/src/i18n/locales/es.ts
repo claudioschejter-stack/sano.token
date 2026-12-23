@@ -203,7 +203,7 @@ export const es = {
     marketplace: 'Inmuebles',
     myAssets: 'Mis Activos',
     investments: 'Inversiones',
-    myWallet: 'Mi Cartera',
+    myWallet: 'Mi dinero',
     cashFlow: 'Flujo de Caja',
     collectionWallet: 'Wallet Sanova',
     secondaryMarket: 'Mercado Secundario',
@@ -1725,7 +1725,7 @@ export const es = {
     receiveUsdcWithdrawPending:
       'Ya tenés un retiro esperando autorización. Te avisamos cuando salga.',
     receiveUsdcWithdrawNeedsDestination:
-      'Primero vinculá la wallet a la que querés retirar, desde Mi Cartera.',
+      'Primero vinculá la wallet a la que querés retirar, desde Mi dinero.',
     receiveUsdcWithdrawNeedsGas:
       'El saldo no alcanza a cubrir el gas de la transferencia. Necesitás unos centavos más de USDC.',
     receiveUsdcWithdrawFailed: 'No pudimos enviar el retiro. Probá de nuevo en un momento.',
@@ -2615,10 +2615,10 @@ export const es = {
     dismiss: 'Ahora no'
   },
   cashFlow: {
-    eyebrow: 'Flujo de Caja',
-    title: 'Dividendos y Prestamos',
+    eyebrow: 'Mi dinero',
+    title: 'Mi dinero',
     subtitle:
-      'Seguí tus rentas liquidadas y repagá préstamos Morpho on-chain desde tu wallet conectada en Base.',
+      'Consultá el saldo USDC de tu wallet Sanova (Privy) en Base y mové fondos cuando lo necesites.',
     availableCashLabel: 'Efectivo acumulado (dividendos)',
     availableCashHint: 'USDC disponible en plataforma para retiro o compra',
     morphoDebtLabel: 'Deuda Morpho on-chain',

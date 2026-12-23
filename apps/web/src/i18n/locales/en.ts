@@ -197,7 +197,7 @@ export const en = {
     marketplace: "Real estate",
     myAssets: "My Assets",
     investments: "Investments",
-    myWallet: "My Wallet",
+    myWallet: "My money",
     cashFlow: "Cash Flow",
     collectionWallet: "Sanova wallet",
     secondaryMarket: "Secondary Market",
@@ -1707,7 +1707,7 @@ export const en = {
     receiveUsdcWithdrawPending:
       "You already have a withdrawal waiting for authorisation. We will let you know when it goes out.",
     receiveUsdcWithdrawNeedsDestination:
-      "Link the wallet you want to withdraw to first, from My Wallet.",
+      "Link the wallet you want to withdraw to first, from My money.",
     receiveUsdcWithdrawNeedsGas:
       "The balance cannot cover the transfer fee. You need a few more cents of USDC.",
     receiveUsdcWithdrawFailed: "We could not send the withdrawal. Try again in a moment.",
@@ -2572,9 +2572,10 @@ export const en = {
     dismiss: "Not now"
   },
   cashFlow: {
-    eyebrow: "Cash Flow",
-    title: "Dividends and Loans",
-    subtitle: "Track liquidated rent and repay Morpho loans on-chain from your connected Base wallet.",
+    eyebrow: "My money",
+    title: "My money",
+    subtitle:
+      "Check the USDC balance in your Sanova (Privy) wallet on Base and move funds when you need to.",
     availableCashLabel: "Accumulated cash (dividends)",
     availableCashHint: "Platform USDC available for withdrawal or token purchases",
     morphoDebtLabel: "On-chain Morpho debt",
