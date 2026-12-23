@@ -1,8 +1,9 @@
 'use client';
 
-import { useDepositFunds, useFiatOnramp } from '@privy-io/react-auth';
+import { useDepositFunds, useFiatOnramp, useFundWallet } from '@privy-io/react-auth';
 import { Loader2 } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
+import { base } from 'viem/chains';
 import { usePrivyEmbeddedWallet } from '../../hooks/usePrivyEmbeddedWallet';
 import { usePrivyWalletLink } from '../../hooks/usePrivyWalletLink';
 import { usePrivyTreasuryPayment } from '../../hooks/usePrivyTreasuryPayment';
@@ -39,7 +40,7 @@ function resolveCountry(metadata: Record<string, unknown> | null | undefined): s
 }
 
 function isPrivyFundComplete(status: string): boolean {
-  return status === 'submitted' || status === 'confirmed';
+  return status === 'submitted' || status === 'confirmed' || status === 'success';
 }
 
 function isUserCancelled(message: string): boolean {
@@ -58,6 +59,7 @@ export function PrivyOnRampFundPanel({
 }: PrivyOnRampFundPanelProps) {
   const t = useTranslation();
   const sc = t.simplifiedCheckout;
+  const { fundWallet } = useFundWallet();
   const { depositFunds } = useDepositFunds();
   const { fund } = useFiatOnramp();
   const { enabled, ready, authenticated, address, ensureReady } = usePrivyEmbeddedWallet();
@@ -75,6 +77,7 @@ export function PrivyOnRampFundPanel({
     () => preferredPrivyCardProviderForCountry(country),
     [country]
   );
+  const forceCoinbaseCard = preferredProvider === 'coinbase';
   const fiatAsset = useMemo(() => {
     if (typeof metadata?.fiatAsset === 'string' && metadata.fiatAsset.trim()) {
       return metadata.fiatAsset.trim().toLowerCase();
@@ -111,38 +114,64 @@ export function PrivyOnRampFundPanel({
       const sourceAssets = fiatSource.assets as Parameters<typeof fund>[0]['source']['assets'];
       const defaultAsset = fiatAsset as Parameters<typeof fund>[0]['source']['defaultAsset'];
 
-      // Country-aware provider: Coinbase for AR/LatAm, Stripe elsewhere.
-      // Privy falls back if the preferred provider has no quote.
       let fundStatus: string | null = null;
-      try {
-        const depositResult = await depositFunds({
-          destination: {
-            wallet: walletAddress,
-            chain: PRIVY_FIAT_ONRAMP_BASE_CHAIN,
-            asset: DEFAULT_BASE_USDC_TOKEN_ADDRESS
-          },
-          fiat: {
-            source: {
-              assets: sourceAssets,
-              defaultAsset
-            },
-            environment: 'production',
-            defaultAmount: amount,
-            preferredProvider,
-            preferredPaymentMethod: 'CREDIT_DEBIT_CARD'
+
+      // AR/LatAm: open Coinbase card on-ramp first. useFundWallet with
+      // preferredProvider coinbase avoids Privy's MoonPay fallback picker.
+      if (forceCoinbaseCard) {
+        try {
+          await fundWallet({
+            address: walletAddress,
+            options: {
+              amount,
+              chain: base,
+              asset: 'USDC',
+              defaultFundingMethod: 'card',
+              card: { preferredProvider: 'coinbase' }
+            }
+          });
+          fundStatus = 'submitted';
+        } catch (coinbaseError) {
+          const message = coinbaseError instanceof Error ? coinbaseError.message : '';
+          if (isUserCancelled(message)) {
+            throw coinbaseError;
           }
-        });
-        if (depositResult.method === 'fiat') {
-          fundStatus = depositResult.status;
-        }
-      } catch (depositError) {
-        const message = depositError instanceof Error ? depositError.message : '';
-        if (isUserCancelled(message)) {
-          throw depositError;
         }
       }
 
-      if (!fundStatus || !isPrivyFundComplete(fundStatus)) {
+      if (!fundStatus) {
+        try {
+          const depositResult = await depositFunds({
+            destination: {
+              wallet: walletAddress,
+              chain: PRIVY_FIAT_ONRAMP_BASE_CHAIN,
+              asset: DEFAULT_BASE_USDC_TOKEN_ADDRESS
+            },
+            fiat: {
+              source: {
+                assets: sourceAssets,
+                defaultAsset
+              },
+              environment: 'production',
+              defaultAmount: amount,
+              preferredProvider,
+              preferredPaymentMethod: 'CREDIT_DEBIT_CARD'
+            }
+          });
+          if (depositResult.method === 'fiat') {
+            fundStatus = depositResult.status;
+          }
+        } catch (depositError) {
+          const message = depositError instanceof Error ? depositError.message : '';
+          if (isUserCancelled(message)) {
+            throw depositError;
+          }
+        }
+      }
+
+      // Do not call the generic fiat on-ramp for Coinbase-preferred countries:
+      // that path often resolves to MoonPay when Stripe has no LatAm quote.
+      if (!fundStatus && !forceCoinbaseCard) {
         const fundResult = await fund({
           source: {
             assets: sourceAssets,
@@ -162,7 +191,7 @@ export function PrivyOnRampFundPanel({
       }
 
       if (!fundStatus || !isPrivyFundComplete(fundStatus)) {
-        throw new Error('PRIVY_FUND_INCOMPLETE');
+        throw new Error(forceCoinbaseCard ? 'COINBASE_ONRAMP_UNAVAILABLE' : 'PRIVY_FUND_INCOMPLETE');
       }
 
       if (fundWalletOnly) {
@@ -196,13 +225,15 @@ export function PrivyOnRampFundPanel({
     ensureReady,
     fiatAsset,
     fiatSource.assets,
-    preferredProvider,
+    forceCoinbaseCard,
     fund,
+    fundWallet,
     fundWalletOnly,
     linkPrivyWallet,
     onError,
     onFunded,
     payToTreasury,
+    preferredProvider,
     ready,
     stablecoinNetwork,
     usesVaultDeposit,

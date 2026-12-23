@@ -11,7 +11,6 @@ import { useMarketplaceFeed } from '../../hooks/useMarketplaceFeed';
 import type { SystemRole } from '../../lib/auth/roles';
 import { isMarketplaceTradingRole } from '../../lib/auth/roles';
 import { getMarketplaceCapabilities } from '../../lib/marketplace/marketplaceCapabilities';
-import { LEGAL_CONTACT_PATH } from '../../lib/legal/legalConfig';
 import { splitMarketplaceListings } from '../../lib/marketplace/splitMarketplaceListings';
 import type { MarketplaceFeed, MarketplaceListing } from '../../types/marketplace';
 import type { SecondaryMarketHolding } from '../../types/secondaryMarket';
@@ -207,19 +206,11 @@ export function MarketplaceView({ initialFeed }: MarketplaceViewProps) {
       ) : (
         <div className="space-y-12">
           <section>
-            <div className="mb-6 flex flex-col gap-4 border-b border-terminal-border pb-4 lg:flex-row lg:items-start lg:justify-between lg:gap-6">
-              <div className="min-w-0 flex-1">
-                <h2 className="text-lg font-bold uppercase tracking-wide text-terminal-text md:text-xl">
-                  {t.marketplace.availableSectionTitle}
-                </h2>
-                <p className="mt-1 text-sm text-terminal-muted">{t.marketplace.availableSectionSubtitle}</p>
-              </div>
-              <Link
-                href={LEGAL_CONTACT_PATH}
-                className="inline-flex max-w-xl shrink-0 items-center justify-center rounded-lg border-2 border-terminal-primary bg-terminal-primary px-4 py-3 text-center text-xs font-bold normal-case leading-snug tracking-normal text-white transition-colors hover:border-blue-400 hover:bg-blue-500 md:text-sm"
-              >
-                {t.marketplace.publishPropertyCta}
-              </Link>
+            <div className="mb-6 border-b border-terminal-border pb-4">
+              <h2 className="text-lg font-bold uppercase tracking-wide text-terminal-text md:text-xl">
+                {t.marketplace.availableSectionTitle}
+              </h2>
+              <p className="mt-1 text-sm text-terminal-muted">{t.marketplace.availableSectionSubtitle}</p>
             </div>
             {available.length > 0 ? (
               <MarketplaceListingGrid listings={available} {...gridProps} />

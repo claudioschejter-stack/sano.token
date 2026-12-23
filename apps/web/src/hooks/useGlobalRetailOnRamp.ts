@@ -1,7 +1,8 @@
 'use client';
 
-import { useDepositFunds, useFiatOnramp } from '@privy-io/react-auth';
+import { useDepositFunds, useFiatOnramp, useFundWallet } from '@privy-io/react-auth';
 import { useCallback } from 'react';
+import { base } from 'viem/chains';
 import { usePrivyEmbeddedWallet } from './usePrivyEmbeddedWallet';
 import { usePrivyWalletLink } from './usePrivyWalletLink';
 import {
@@ -32,6 +33,7 @@ function isUserCancelled(message: string): boolean {
 }
 
 export function useGlobalRetailOnRamp() {
+  const { fundWallet } = useFundWallet();
   const { depositFunds } = useDepositFunds();
   const { fund: fiatOnRamp } = useFiatOnramp();
   const { enabled, ready, authenticated, address, ensureReady } = usePrivyEmbeddedWallet();
@@ -58,8 +60,30 @@ export function useGlobalRetailOnRamp() {
 
       const preferredProvider =
         input.preferredProvider ?? preferredPrivyCardProviderForCountry(input.countryCode);
+      const forceCoinbaseCard = preferredProvider === 'coinbase';
       const fiatSource = resolvePrivyFiatOnRampSource(input.countryCode);
       const amount = input.amountUsd.toFixed(2);
+
+      if (forceCoinbaseCard) {
+        try {
+          await fundWallet({
+            address: walletAddress,
+            options: {
+              amount,
+              chain: base,
+              asset: 'USDC',
+              defaultFundingMethod: 'card',
+              card: { preferredProvider: 'coinbase' }
+            }
+          });
+          return { provider: 'useFundWallet', status: 'submitted' as const };
+        } catch (coinbaseError) {
+          const message = coinbaseError instanceof Error ? coinbaseError.message : '';
+          if (isUserCancelled(message)) {
+            throw coinbaseError;
+          }
+        }
+      }
 
       try {
         const depositResult = await depositFunds({
@@ -91,6 +115,10 @@ export function useGlobalRetailOnRamp() {
         }
       }
 
+      if (forceCoinbaseCard) {
+        throw new Error('COINBASE_ONRAMP_UNAVAILABLE');
+      }
+
       const fundResult = await fiatOnRamp({
         source: {
           assets: fiatSource.assets as Parameters<typeof fiatOnRamp>[0]['source']['assets'],
@@ -115,7 +143,17 @@ export function useGlobalRetailOnRamp() {
 
       return { provider: 'useFiatOnramp', status: fundResult.status };
     },
-    [address, authenticated, depositFunds, ensureReady, fiatOnRamp, linkPrivyWallet, enabled, ready]
+    [
+      address,
+      authenticated,
+      depositFunds,
+      ensureReady,
+      fiatOnRamp,
+      fundWallet,
+      linkPrivyWallet,
+      enabled,
+      ready
+    ]
   );
 
   return { startOnRamp, privyReady: enabled && ready };
