@@ -25,9 +25,15 @@ describe('mercadoPagoQr config', () => {
     expect(mercadoPagoQrDefaultMode()).toBe('dynamic');
   });
 
-  it('is not configured without external pos id', () => {
+  it('is configured with access token even without external pos id', () => {
     vi.stubEnv('MP_ACCESS_TOKEN', 'APP_USR-test-token');
     vi.stubEnv('MP_EXTERNAL_POS_ID', '');
+    expect(isMercadoPagoQrConfigured()).toBe(true);
+  });
+
+  it('is not configured without access token', () => {
+    vi.stubEnv('MP_ACCESS_TOKEN', '');
+    vi.stubEnv('MERCADOPAGO_ACCESS_TOKEN', '');
     expect(isMercadoPagoQrConfigured()).toBe(false);
   });
 });

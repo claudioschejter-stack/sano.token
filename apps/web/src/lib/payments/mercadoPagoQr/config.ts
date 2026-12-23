@@ -27,15 +27,14 @@ export function mercadoPagoQrDefaultMode(): 'static' | 'dynamic' | 'hybrid' {
 }
 
 export function isMercadoPagoQrConfigured(): boolean {
-  return Boolean(mercadoPagoAccessToken() && mercadoPagoQrExternalPosId());
+  // Access token is enough to offer the lane. Missing MP_EXTERNAL_POS_ID is
+  // provisioned automatically on first QR create via ensureMercadoPagoQrExternalPosId.
+  return Boolean(mercadoPagoAccessToken());
 }
 
 export function assertMercadoPagoQrConfigured(): void {
   if (!mercadoPagoAccessToken()) {
     throw new Error('MP_ACCESS_TOKEN_NOT_CONFIGURED');
-  }
-  if (!mercadoPagoQrExternalPosId()) {
-    throw new Error('MP_EXTERNAL_POS_ID_NOT_CONFIGURED');
   }
 }
 

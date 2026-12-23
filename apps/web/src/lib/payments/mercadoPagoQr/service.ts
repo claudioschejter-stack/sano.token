@@ -10,9 +10,9 @@ import {
 import {
   assertMercadoPagoQrConfigured,
   mercadoPagoQrDefaultExpiration,
-  mercadoPagoQrDefaultMode,
-  mercadoPagoQrExternalPosId
+  mercadoPagoQrDefaultMode
 } from './config';
+import { ensureMercadoPagoQrExternalPosId } from './ensurePos';
 import {
   findMercadoPagoQrOrderByIdempotencyKey,
   findMercadoPagoQrOrderForUser,
@@ -89,10 +89,7 @@ export async function createMercadoPagoQrOrderForUser(input: {
     return toMercadoPagoQrOrderView(existing);
   }
 
-  const externalPosId = mercadoPagoQrExternalPosId();
-  if (!externalPosId) {
-    throw new Error('MP_EXTERNAL_POS_ID_NOT_CONFIGURED');
-  }
+  const externalPosId = await ensureMercadoPagoQrExternalPosId();
 
   const mode = input.payload.mode ?? mercadoPagoQrDefaultMode();
   const expirationTime = input.payload.expiration_time ?? mercadoPagoQrDefaultExpiration();
@@ -198,9 +195,14 @@ export async function syncMercadoPagoQrOrderByMpOrderId(mpOrderId: string): Prom
 
 export function mapMercadoPagoQrServiceError(error: unknown): { status: number; code: string } {
   if (error instanceof Error) {
+    if (error.message.startsWith('MP_POS_SETUP_')) {
+      return { status: 502, code: 'MP_POS_SETUP_FAILED' };
+    }
     switch (error.message) {
       case 'MP_ACCESS_TOKEN_NOT_CONFIGURED':
       case 'MP_EXTERNAL_POS_ID_NOT_CONFIGURED':
+      case 'MP_USER_ID_UNAVAILABLE':
+      case 'MP_STORE_CREATE_FAILED':
         return { status: 503, code: error.message };
       case 'INVALID_AMOUNT':
       case 'INVALID_DESCRIPTION':
