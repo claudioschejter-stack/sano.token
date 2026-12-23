@@ -27,6 +27,7 @@ import { PwaCollectionWalletCard } from '../pwa/PwaCollectionWalletCard';
 import { InvestorCollectionWalletPanel } from '../wallet/InvestorCollectionWalletPanel';
 import { LinkedWalletsPanel } from '../wallet/LinkedWalletsPanel';
 import { LoansPreferenceToggle } from './LoansPreferenceToggle';
+import { ThemeToggleButton } from '../layout/ThemeToggleButton';
 
 type Step = 'idle' | 'instructions' | 'provision' | 'qr' | 'confirm' | 'backup';
 type View = 'overview' | 'setup' | 'disable' | 'backup-codes';
@@ -358,6 +359,8 @@ export function SecuritySettingsView() {
         </section>
 
         <LoansPreferenceToggle />
+
+        <ThemeToggleButton variant="settings" />
 
         {/* Cerrar sesión */}
         <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
