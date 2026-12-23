@@ -2576,10 +2576,10 @@ export const en = {
     dismiss: "Not now"
   },
   cashFlow: {
-    eyebrow: "My money",
+    eyebrow: "Sanova wallet",
     title: "My money",
     subtitle:
-      "Ledger balance, fund USDC with card or transfer, and withdraw to a wallet or bank.",
+      "USDC in your Sanova wallet (Base): fund with card, virtual wallet, bank transfer or QR, and withdraw to a wallet or bank.",
     availableCashLabel: "Accumulated cash (dividends)",
     availableCashHint: "Platform USDC available for withdrawal or token purchases",
     morphoDebtLabel: "On-chain Morpho debt",
@@ -2990,7 +2990,8 @@ export const en = {
     cryptoWalletPaymentReceivedTitle: "Payment received!",
     cryptoWalletPaymentReceivedBody: "We detected your USDC and credited tokens to your Sanova wallet.",
     cryptoWalletDepositReceivedTitle: "Deposit received!",
-    cryptoWalletDepositReceivedBody: "Your USDC balance in the Sanova wallet is now available.",
+    cryptoWalletDepositReceivedBody:
+      "We detected the USDC you sent (for example from Ripio or another wallet) to your Sanova account. The balance is now available.",
     cryptoWalletWaitingPayment: "Waiting for your payment · confirms automatically, no need to paste the hash",
     cryptoWalletWaitingDeposit: "Waiting for USDC in your Sanova wallet…",
     cryptoWalletAutoSettleWaiting: "Deposit detected or on the way · we will pay automatically when balance arrives",

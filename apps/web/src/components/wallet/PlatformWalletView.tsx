@@ -458,23 +458,17 @@ export function PlatformWalletView({
           <h1 className="text-2xl font-bold tracking-tight text-terminal-text">{w.title}</h1>
           <p className="mt-1 text-sm text-terminal-muted">{w.subtitleCompact}</p>
         </div>
-      ) : (
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div>
-            <h2 className="text-lg font-bold text-terminal-text sm:text-xl">{w.title}</h2>
-            <p className="mt-1 text-sm text-terminal-muted">{w.subtitleCompact}</p>
-          </div>
-          {showMarketplaceCta ? (
-            <Link
-              href="/marketplace"
-              className="inline-flex w-fit items-center gap-2 rounded-xl border border-terminal-primary/30 bg-terminal-primary/10 px-4 py-2 text-sm font-semibold text-terminal-primary transition hover:bg-terminal-primary/20"
-            >
-              <ShoppingBag size={16} />
-              {w.buyTokens}
-            </Link>
-          ) : null}
+      ) : showMarketplaceCta ? (
+        <div className="flex justify-end">
+          <Link
+            href="/marketplace"
+            className="inline-flex w-fit items-center gap-2 rounded-xl border border-terminal-primary/30 bg-terminal-primary/10 px-4 py-2 text-sm font-semibold text-terminal-primary transition hover:bg-terminal-primary/20"
+          >
+            <ShoppingBag size={16} />
+            {w.buyTokens}
+          </Link>
         </div>
-      )}
+      ) : null}
 
       {/* Saldo USDC on-chain (wallet Sanova) */}
       <section className="overflow-hidden rounded-2xl border border-terminal-border bg-gradient-to-br from-terminal-card via-terminal-card to-terminal-primary/10 p-5 sm:p-6">
