@@ -294,7 +294,7 @@ export function WireTransferPanel({
       {instructions ? (
         <div className="space-y-2 rounded-xl border border-terminal-border bg-terminal-bg p-4">
           <p className="text-xs font-semibold text-terminal-text">{sc.wireBankInstructionsTitle}</p>
-          <p className="text-[11px] text-terminal-muted">{sc.wireBankInstructionsHint}</p>
+          <p className="text-[11px] font-semibold text-red-600">{sc.wireBankInstructionsHint}</p>
           {instructionRows.map(([label, value]) =>
             value && value !== '—' ? (
               <div key={label} className="flex items-start justify-between gap-2 text-xs">
