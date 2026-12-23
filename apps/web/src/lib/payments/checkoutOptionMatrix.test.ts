@@ -64,18 +64,16 @@ describe('checkoutCoverageForCountry', () => {
 
   /**
    * Argentina is the country where the two buckets have different providers:
-   * Ripio's CVU is what any wallet can transfer to, and Macro's form is the bank
-   * route. Collapsing them would have left the region's most wallet-heavy market
-   * without a wallet button.
+   * Ripio's CVU / MP QR for wallets, Bridge USD VA for bank wire.
    */
-  it('gives Argentina a wallet option through Ripio and a bank one through Macro', () => {
+  it('gives Argentina a wallet option through Ripio and a bank one through Bridge', () => {
     expect(optionOf('AR', 'virtual_wallet')).toMatchObject({
       available: true,
       provider: 'ripio'
     });
     expect(optionOf('AR', 'bank_transfer')).toMatchObject({
       available: true,
-      provider: 'macro_click'
+      provider: 'bridge'
     });
   });
 
@@ -85,8 +83,16 @@ describe('checkoutCoverageForCountry', () => {
 
     expect(wallet.available).toBe(false);
     expect(wallet.missing).toContain('ripio');
-    // Macro still covers the bank route, so the country is not dark.
+    // Bridge still covers the bank route, so the country is not dark.
     expect(optionOf('AR', 'bank_transfer').available).toBe(true);
+  });
+
+  it('falls back to Macro for AR bank transfer when Bridge is off', () => {
+    bridgeKey = null;
+    expect(optionOf('AR', 'bank_transfer')).toMatchObject({
+      available: true,
+      provider: 'macro_click'
+    });
   });
 
   it('says what is missing rather than hiding an option nobody configured', () => {

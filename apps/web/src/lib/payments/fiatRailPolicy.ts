@@ -1,16 +1,10 @@
 /**
  * Who collects the money for each fiat lane, in one place.
  *
- * The rule is Macro wherever Macro can collect, Bridge wherever it cannot. It
- * used to be spelled out twice — once in the country recommendation and once in
- * the checkout resolver — and the two drifted: the recommendation still named a
- * provider that had already been retired while the resolver had moved on. A lane
- * that advertises a provider the resolver will not use is worse than no
- * recommendation at all, because the investor only finds out at the last step.
- *
- * Bitso Business is being evaluated as an additional collector. When it is
- * signed it becomes another entry in the ordered preference below rather than a
- * new branch in each panel.
+ * Cards: Macro where Macro is licensed (AR); Bridge is not a card acquirer.
+ * Bank transfers: Bridge virtual account first (USD ACH/wire for AR; local
+ * rails elsewhere). Macro hosted form is only the AR fallback when Bridge is
+ * not configured.
  *
  * The country questions live in `fiatRailCoverage` so client components can ask
  * them without importing anything that reads credentials.
@@ -25,7 +19,7 @@ export type { FiatRailProviderId, WireLaneRenderer } from './fiatRailCoverage';
 export type FiatRailKind = 'card' | 'transfer';
 
 export type FiatRailUnavailableReason =
-  /** Macro's licence is Argentine and Bridge does not reach this country. */
+  /** Neither Macro nor Bridge reaches this country for this lane. */
   | 'no_collector_for_country'
   /** The country's collector exists but its credentials are missing. */
   | 'collector_not_configured'
@@ -48,25 +42,32 @@ export function resolveFiatRail(input: {
   const country = input.country.trim().toUpperCase();
   const macroConfigured = input.macroConfigured ?? isMacroClickConfigured();
 
+  /**
+   * Bridge opens bank accounts; it cannot take a card number. Cards stay on
+   * Macro in Argentina (Privy on-ramp is layered on top in the card panel).
+   */
+  if (input.kind === 'card') {
+    if (macroCollectsIn(country)) {
+      return macroConfigured
+        ? { provider: 'macro_click', configured: true, reason: null }
+        : { provider: 'macro_click', configured: false, reason: 'collector_not_configured' };
+    }
+    return { provider: null, configured: false, reason: 'no_card_acquirer_for_country' };
+  }
+
+  // Bank transfer: Bridge VA first, Macro AR fallback only if Bridge is off.
+  if (bridgeCollectsIn(country) && input.bridgeConfigured) {
+    return { provider: 'bridge', configured: true, reason: null };
+  }
+
   if (macroCollectsIn(country)) {
     return macroConfigured
       ? { provider: 'macro_click', configured: true, reason: null }
       : { provider: 'macro_click', configured: false, reason: 'collector_not_configured' };
   }
 
-  /**
-   * Bridge opens a virtual account in the payer's own currency; it is a bank
-   * rail, not a card acquirer. Offering it as a card would put a button in front
-   * of an investor that cannot take a card number.
-   */
-  if (input.kind === 'card') {
-    return { provider: null, configured: false, reason: 'no_card_acquirer_for_country' };
-  }
-
   if (bridgeCollectsIn(country)) {
-    return input.bridgeConfigured
-      ? { provider: 'bridge', configured: true, reason: null }
-      : { provider: 'bridge', configured: false, reason: 'collector_not_configured' };
+    return { provider: 'bridge', configured: false, reason: 'collector_not_configured' };
   }
 
   return { provider: null, configured: false, reason: 'no_collector_for_country' };

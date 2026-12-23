@@ -85,16 +85,15 @@ describe('resolveLocalWalletRail', () => {
 
   /**
    * The bank rail is not always the wallet rail. Argentina is the case: a CVU is
-   * what wallets reach, and Macro's form is for larger transfers and immediate
-   * debit — and unlike Ripio it ends in pesos, so the tokens wait for somebody
-   * to convert.
+   * what wallets reach, and Bridge's USD VA is the bank wire (ACH/wire).
    */
   it('separates the bank rail from the wallet rail in Argentina', () => {
     const wallet = resolveLocalWalletRail('AR');
     const bank = resolveLocalBankRail('AR');
 
     expect(wallet.available && wallet.rail.provider).toBe('ripio');
-    expect(bank.available && bank.rail.provider).toBe('macro_click');
+    expect(bank.available && bank.rail.provider).toBe('bridge');
+    expect(bank.available && bank.rail.presentation).toBe('account_details');
     expect(bank.available && bank.rail.instant).toBe(false);
   });
 

@@ -15,8 +15,9 @@ describe('bridgeClient country mapping', () => {
     expect(bridgeSourceCurrencyForCountry('GB')).toBe('gbp');
   });
 
-  it('keeps Argentina off Bridge wire', () => {
-    expect(isBridgeWireCountry('AR')).toBe(false);
+  it('allows Argentina Bridge wire as USD VA', () => {
+    expect(isBridgeWireCountry('AR')).toBe(true);
+    expect(bridgeSourceCurrencyForCountry('AR')).toBe('usd');
     expect(isBridgeWireCountry('US')).toBe(true);
     expect(isBridgeWireCountry('BR')).toBe(true);
     expect(isBridgeWireCountry('MX')).toBe(true);

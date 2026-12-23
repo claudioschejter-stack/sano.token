@@ -3,11 +3,7 @@ import { resolveFiatRail } from './fiatRailPolicy';
 import { wireLaneRenderer } from './fiatRailCoverage';
 
 /**
- * Macro wherever Macro can collect, Bridge wherever it cannot.
- *
- * The earlier version of this test re-declared the rule inside the test file, so
- * it kept passing while the checkout resolver drifted away from it. These cases
- * call the policy the resolver actually uses.
+ * Cards stay on Macro in AR. Bank transfers prefer Bridge (USD VA for AR).
  */
 describe('resolveFiatRail', () => {
   const configured = { macroConfigured: true, bridgeConfigured: true };
@@ -20,8 +16,23 @@ describe('resolveFiatRail', () => {
     });
   });
 
-  it('cobra la transferencia argentina por Macro, no por Bridge', () => {
+  it('cobra la transferencia argentina por Bridge (VA USD), no por Macro', () => {
     expect(resolveFiatRail({ country: 'AR', kind: 'transfer', ...configured })).toEqual({
+      provider: 'bridge',
+      configured: true,
+      reason: null
+    });
+  });
+
+  it('sin Bridge, Argentina cae a Macro para transferencia', () => {
+    expect(
+      resolveFiatRail({
+        country: 'AR',
+        kind: 'transfer',
+        macroConfigured: true,
+        bridgeConfigured: false
+      })
+    ).toEqual({
       provider: 'macro_click',
       configured: true,
       reason: null
@@ -74,25 +85,23 @@ describe('resolveFiatRail', () => {
   });
 });
 
-/**
- * El panel de transferencia decidía por "¿vino una URL de widget?", y ya no viene
- * ninguna, así que caía en Bridge para todos los países — incluida Argentina, que
- * Bridge excluye a propósito. El inversor argentino veía un error de Bridge donde
- * tenía que estar Macro.
- */
 describe('wireLaneRenderer', () => {
-  it('en Argentina muestra el formulario de Macro, no una cuenta de Bridge', () => {
+  it('en Argentina con Bridge muestra la cuenta virtual USD', () => {
+    expect(wireLaneRenderer({ provider: 'bridge', country: 'AR' })).toBe('bridge_virtual_account');
+  });
+
+  it('en Argentina con Macro muestra el formulario hospedado (fallback)', () => {
     expect(wireLaneRenderer({ provider: 'macro_click', country: 'AR' })).toBe('macro_hosted_form');
   });
 
   it('nunca pide una cuenta virtual en un país que Bridge no abre', () => {
-    for (const country of ['AR', 'JP', 'CN']) {
+    for (const country of ['JP', 'CN']) {
       expect(wireLaneRenderer({ provider: 'bridge', country })).not.toBe('bridge_virtual_account');
     }
   });
 
   it('muestra la cuenta virtual donde Bridge sí la abre', () => {
-    for (const country of ['US', 'DE', 'MX', 'BR', 'GB', 'CO']) {
+    for (const country of ['US', 'DE', 'MX', 'BR', 'GB', 'CO', 'AR']) {
       expect(wireLaneRenderer({ provider: 'bridge', country })).toBe('bridge_virtual_account');
     }
   });

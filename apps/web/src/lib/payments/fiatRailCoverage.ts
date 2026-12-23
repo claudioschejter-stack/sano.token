@@ -13,7 +13,14 @@ export type FiatRailProviderId = 'macro_click' | 'bridge';
 /** Macro's licence is Argentine; nothing else is claimed. */
 const MACRO_COLLECTION_COUNTRIES = new Set(['AR']);
 
-/** Countries where Bridge opens a virtual account in the payer's own currency. */
+/**
+ * Countries where Bridge opens a virtual account the investor can wire into.
+ *
+ * Most get a local-currency VA (SPEI, Pix, SEPA, …). Argentina is the exception:
+ * Bridge does not issue ARS accounts, but it does open a USD ACH/wire VA for
+ * Argentine KYC'd customers — that is the bank-transfer lane for AR, while Macro
+ * stays on cards.
+ */
 const BRIDGE_VIRTUAL_ACCOUNT_COUNTRIES = new Set([
   'US',
   'EU',
@@ -23,6 +30,7 @@ const BRIDGE_VIRTUAL_ACCOUNT_COUNTRIES = new Set([
   'MX',
   'BR',
   'CO',
+  'AR',
   'DE',
   'FR',
   'ES',
@@ -37,12 +45,7 @@ export function macroCollectsIn(country: string): boolean {
 }
 
 export function bridgeCollectsIn(country: string): boolean {
-  const c = country.trim().toUpperCase();
-  // Argentina stays on Macro even though Bridge lists the region.
-  if (macroCollectsIn(c)) {
-    return false;
-  }
-  return BRIDGE_VIRTUAL_ACCOUNT_COUNTRIES.has(c);
+  return BRIDGE_VIRTUAL_ACCOUNT_COUNTRIES.has(country.trim().toUpperCase());
 }
 
 export type WireLaneRenderer = 'bridge_virtual_account' | 'macro_hosted_form' | 'unavailable';
@@ -50,12 +53,9 @@ export type WireLaneRenderer = 'bridge_virtual_account' | 'macro_hosted_form' | 
 /**
  * What the transfer lane should put on screen.
  *
- * The panel used to decide this by asking whether a hosted widget URL came back,
- * and none does any more, so it fell through to Bridge for every country —
- * including Argentina, which Bridge deliberately excludes. Asking a provider for
- * an account it will not open shows the investor an error where Macro should have
- * been. Deciding from the provider *and* the country makes that combination
- * impossible to reach.
+ * Bank wires prefer Bridge virtual-account instructions (USD ACH/wire for AR).
+ * Macro's hosted form is only the fallback when the resolver picked Macro
+ * because Bridge credentials are missing.
  */
 export function wireLaneRenderer(input: {
   provider: FiatRailProviderId;

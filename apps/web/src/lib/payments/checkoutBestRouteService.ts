@@ -585,7 +585,7 @@ export async function resolveCheckoutBestRoutes(input: {
     mpSandbox: false
   };
 
-  // --- Transfer: Macro DEBIN (AR) or Bridge VA elsewhere + on-ramp ---
+  // --- Transfer: Bridge VA (USD ACH/wire for AR) first; Macro AR only as fallback ---
   const wireRail = resolveFiatRail({
     country: c,
     kind: 'transfer',
@@ -596,8 +596,7 @@ export async function resolveCheckoutBestRoutes(input: {
   const wireFeeBps = useBridgeWire ? FEES.bridge_wire : FEES.macro_wire;
   let wire: SimplifiedWireMethod;
   if (c === 'AR' && !useBridgeWire && ripioArsToCharge != null && arsPerUsdc != null) {
-    // Macro DEBIN still settles in ARS at the bank, but Mi dinero quotes the
-    // investor in USD so every transfer lane reads the same way.
+    // Macro fallback only when Bridge is not configured. Still quote in USD.
     const wireGrossArs = Math.ceil(ripioArsToCharge * (1 + wireFeeBps / 10_000) * 100) / 100;
     const totalUsd = arsToComparableUsd(wireGrossArs);
     const onrampUsd = round6(Math.max(0, arsToComparableUsd(ripioArsToCharge) - faceUsdc));

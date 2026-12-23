@@ -28,9 +28,9 @@ export function recommendCheckoutRails(country: string): CheckoutRailRecommendat
   if (macroCollectsIn(c)) {
     return {
       country: c,
-      primary: ['crypto_usdc', 'fiat_wallet_ar', 'macro_card', 'macro_wire'],
+      primary: ['crypto_usdc', 'fiat_wallet_ar', 'macro_card', 'bridge_wire'],
       notes:
-        'Argentina: Macro cobra tarjeta y transferencia, Mercado Pago / Ripio la billetera, USDC directo el resto. Bridge no es el camino argentino.'
+        'Argentina: Bridge VA USD para transferencia bancaria, Macro/Privy para tarjeta, Mercado Pago / Ripio para billetera, USDC directo el resto.'
     };
   }
 

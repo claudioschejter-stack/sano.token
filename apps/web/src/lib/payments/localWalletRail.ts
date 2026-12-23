@@ -156,12 +156,23 @@ function providerConfigured(provider: LocalWalletRail['provider']): boolean {
  * The rail for a bank transfer, which is not always the wallet rail.
  *
  * In most countries one instrument serves both: a CLABE is paid from a banking
- * app or from Nu, indistinguishably. Argentina is the exception — Ripio's CVU is
- * what wallets reach, and Macro is the bank's own form, better suited to larger
- * transfers and immediate debit.
+ * app or from Nu, indistinguishably. Argentina is the exception — virtual wallets
+ * still use Ripio's CVU / Mercado Pago QR, while bank transfer uses a Bridge USD
+ * virtual account (ACH/wire). Macro's hosted form is only the fallback when
+ * Bridge credentials are missing.
  */
 function bankRailForCountry(country: string): Omit<LocalWalletRail, 'configured'> | null {
   if (country === 'AR') {
+    if (providerConfigured('bridge')) {
+      return {
+        railId: 'ars_bank',
+        label: 'Transferencia bancaria',
+        provider: 'bridge',
+        presentation: 'account_details',
+        instant: false,
+        settlementHint: '1 a 3 días hábiles (ACH/Wire USD → USDC Base)'
+      };
+    }
     return {
       railId: 'ars_bank',
       label: 'Transferencia bancaria',

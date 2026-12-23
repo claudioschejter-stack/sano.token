@@ -96,8 +96,8 @@ export function getBridgeDeveloperFeePercent(): string {
  * makes one integration cover every wallet in a country instead of one
  * integration per wallet.
  *
- * Argentina is the exception: Bridge issues no ARS virtual accounts, so it stays
- * on Macro / Ripio.
+ * Argentina is the exception: Bridge issues no ARS virtual accounts, so AR bank
+ * wires use a USD ACH/wire VA (same default as US/CA/AU).
  */
 export function bridgeSourceCurrencyForCountry(country: string): BridgeSourceCurrency {
   switch (country.trim().toUpperCase()) {
@@ -123,6 +123,7 @@ export function bridgeSourceCurrencyForCountry(country: string): BridgeSourceCur
     case 'US':
     case 'CA':
     case 'AU':
+    case 'AR':
     default:
       return 'usd';
   }

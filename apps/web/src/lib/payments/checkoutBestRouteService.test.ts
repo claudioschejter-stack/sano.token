@@ -23,12 +23,15 @@ vi.mock('./ripioAvailability', () => ({
   ripioConfigured: () => true
 }));
 
+let macroReady = false;
+let bridgeApiKey: string | null = null;
+
 vi.mock('./macroClick/config', () => ({
-  isMacroClickConfigured: () => false
+  isMacroClickConfigured: () => macroReady
 }));
 
 vi.mock('./bridgeClient', () => ({
-  getBridgeApiKey: () => null
+  getBridgeApiKey: () => bridgeApiKey
 }));
 
 vi.mock('./privyOnRampPolicy', () => ({
@@ -60,6 +63,8 @@ vi.mock('./ripioArsQuote', () => ({
 import { buyerPaysFromFace, resolveCheckoutBestRoutes } from './checkoutBestRouteService';
 
 beforeEach(() => {
+  macroReady = false;
+  bridgeApiKey = null;
   vi.stubEnv('RWA_INVESTOR_GAS_COVERAGE_USD', '0.032');
 });
 
@@ -117,5 +122,21 @@ describe('resolveCheckoutBestRoutes', () => {
     expect(routes.arsQuoteSource).toBe('live');
     expect(routes.arsPerUsdc).toBeGreaterThan(1500);
     expect(routes.ripio.totalLocal).toBeGreaterThan(30_000);
+  });
+
+  it('quotes AR bank transfer on Bridge USD VA with developer fee only', async () => {
+    bridgeApiKey = 'bridge-test-key';
+    const routes = await resolveCheckoutBestRoutes({
+      amountUsd: 100,
+      country: 'AR',
+      referenceId: 'test-ref',
+      mode: 'deposit'
+    });
+
+    expect(routes.wire.provider).toBe('bridge');
+    expect(routes.wire.configured).toBe(true);
+    expect(routes.wire.displayCurrency).toBe('USD');
+    expect(routes.wire.totalUsd).toBeCloseTo(100.8, 2);
+    expect(routes.wire.onrampFeeBps).toBe(0);
   });
 });

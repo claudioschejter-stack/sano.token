@@ -339,8 +339,8 @@ export function WireTransferPanel({
 }
 
 /**
- * Argentina pays the transfer through Macro's hosted form, the same integration
- * the card lane uses, so the bank reports both back on one webhook.
+ * Fallback when Bridge is not configured: Argentina pays through Macro's hosted
+ * form (same Click de Pago integration as the card lane).
  */
 function MacroTransferSection({
   wire,
