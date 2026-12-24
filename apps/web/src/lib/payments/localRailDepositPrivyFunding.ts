@@ -163,6 +163,28 @@ async function moveLedgerClaimToPrivyWallet(input: {
   });
 }
 
+async function deliverConfirmedLocalRailDeposits(
+  deposits: Array<{ id: string; metadata: unknown }>,
+  logLabel: string
+): Promise<number> {
+  let delivered = 0;
+  for (const deposit of deposits) {
+    const meta = (deposit.metadata as Record<string, unknown>) ?? {};
+    if (meta.privyWalletFunded === true) continue;
+    try {
+      const result = await deliverLocalRailDepositUsdcToPrivy(deposit.id);
+      if (result.ok && result.txHash) {
+        delivered += 1;
+      } else if (result.skipped) {
+        console.info(`[${logLabel}]`, deposit.id, result.skipped);
+      }
+    } catch (error) {
+      console.error(`[${logLabel}]`, deposit.id, error);
+    }
+  }
+  return delivered;
+}
+
 /** Remediations: confirmed local-rail deposits that never reached the Privy wallet. */
 export async function deliverPendingLocalRailDepositsForUser(userId: string): Promise<number> {
   const deposits = await prisma.platformDeposit.findMany({
@@ -177,23 +199,38 @@ export async function deliverPendingLocalRailDepositsForUser(userId: string): Pr
       ]
     },
     orderBy: { confirmedAt: 'desc' },
-    take: 10
+    take: 10,
+    select: { id: true, metadata: true }
   });
 
-  let delivered = 0;
-  for (const deposit of deposits) {
-    const meta = (deposit.metadata as Record<string, unknown>) ?? {};
-    if (meta.privyWalletFunded === true) continue;
-    try {
-      const result = await deliverLocalRailDepositUsdcToPrivy(deposit.id);
-      if (result.ok && result.txHash) {
-        delivered += 1;
-      } else if (result.skipped) {
-        console.info('[deliverPendingLocalRailDepositsForUser]', deposit.id, result.skipped);
-      }
-    } catch (error) {
-      console.error('[deliverPendingLocalRailDepositsForUser]', deposit.id, error);
-    }
-  }
-  return delivered;
+  return deliverConfirmedLocalRailDeposits(deposits, 'deliverPendingLocalRailDepositsForUser');
+}
+
+/** Cron sweep: any confirmed local-rail deposit still missing Privy Base funding. */
+export async function deliverAllPendingLocalRailDeposits(): Promise<{ scanned: number; delivered: number }> {
+  const deposits = await prisma.platformDeposit.findMany({
+    where: {
+      status: 'CONFIRMED',
+      OR: [
+        { provider: { contains: 'mercado_pago' } },
+        { provider: { contains: 'mercadopago' } },
+        { provider: 'modo' },
+        { method: { in: ['LOCAL_RAIL', 'MERCADO_PAGO'] } }
+      ]
+    },
+    orderBy: { confirmedAt: 'desc' },
+    take: 25,
+    select: { id: true, metadata: true }
+  });
+
+  const pending = deposits.filter((row) => {
+    const meta = (row.metadata as Record<string, unknown>) ?? {};
+    return meta.privyWalletFunded !== true;
+  });
+
+  const delivered = await deliverConfirmedLocalRailDeposits(
+    pending,
+    'deliverAllPendingLocalRailDeposits'
+  );
+  return { scanned: pending.length, delivered };
 }

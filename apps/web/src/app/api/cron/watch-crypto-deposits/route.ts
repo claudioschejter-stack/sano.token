@@ -4,6 +4,7 @@ import { scanAllPendingCryptoQrDeposits } from '../../../../lib/payments/platfor
 import { autoSettleAllReadyPrivyCarts } from '../../../../lib/payments/privyAutoSettleService';
 import { scanAllPrivyInboundWallets } from '../../../../lib/payments/privyInboundUsdcService';
 import { scanAwaitingTreasuryUsdcSettlements } from '../../../../lib/payments/postPaymentSettlementOrchestrator';
+import { deliverAllPendingLocalRailDeposits } from '../../../../lib/payments/localRailDepositPrivyFunding';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -42,12 +43,14 @@ export async function GET(request: Request) {
   stages.privyInbound = await runStage('privyInbound', scanAllPrivyInboundWallets);
   stages.privyAutoSettle = await runStage('privyAutoSettle', autoSettleAllReadyPrivyCarts);
 
-  const [crypto, fiat] = await Promise.all([
+  const [crypto, fiat, localRail] = await Promise.all([
     runStage('cryptoQrDeposits', scanAllPendingCryptoQrDeposits),
-    runStage('awaitingTreasuryUsdc', scanAwaitingTreasuryUsdcSettlements)
+    runStage('awaitingTreasuryUsdc', scanAwaitingTreasuryUsdcSettlements),
+    runStage('localRailPrivyFunding', deliverAllPendingLocalRailDeposits)
   ]);
   stages.crypto = crypto;
   stages.fiat = fiat;
+  stages.localRailPrivyFunding = localRail;
 
   const failures = Object.entries(stages)
     .filter(([, result]) => !result.ok)
