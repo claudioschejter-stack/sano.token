@@ -28,10 +28,8 @@ export function deriveSettlementPhase(input: {
       }
       // Direct crypto inbound to Privy (no float step).
       if (meta.autoDetected === true || meta.custody === 'privy_wallet') return 'confirmed';
-      if (meta.awaitingTreasuryUsdc === true || meta.settlementPolicy === 'treasury_first') {
-        return 'awaiting_usdc';
-      }
-      return 'confirmed';
+      // Ledger CONFIRMED without Privy funding evidence is not "money received".
+      return 'awaiting_usdc';
     }
     return 'awaiting_payment';
   }

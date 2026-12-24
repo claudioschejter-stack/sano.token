@@ -609,7 +609,8 @@ export function PlatformWalletView({
               mode="deposit"
               ensureReference={ensureReference}
               onFunded={() => {
-                // Capture baseline once; then poll until Privy Base USDC actually rose.
+                // Poll until Privy Base USDC rose above the pre-deposit baseline.
+                // Never treat baseline=0 as a default — that falsely succeeds on any balance.
                 void (async () => {
                   try {
                     const snap = await fetch('/api/wallet/privy-inbound/watch', { cache: 'no-store' });
@@ -625,7 +626,8 @@ export function PlatformWalletView({
                       depositBaselineUsdcRef.current = onChainUsdc;
                     }
                   }
-                  const baseline = depositBaselineUsdcRef.current ?? 0;
+                  if (depositBaselineUsdcRef.current == null) return;
+                  const baseline = depositBaselineUsdcRef.current;
                   const target = baseline + amountUsd;
                   let attempts = 0;
                   const finishIfCredited = async () => {

@@ -31,6 +31,13 @@ describe('deriveSettlementPhase', () => {
       deriveSettlementPhase({
         kind: 'deposit',
         depositStatus: 'CONFIRMED',
+        depositMetadata: {}
+      })
+    ).toBe('awaiting_usdc');
+    expect(
+      deriveSettlementPhase({
+        kind: 'deposit',
+        depositStatus: 'CONFIRMED',
         depositMetadata: { privyWalletFunded: true, privyFundedTxHash: '0xabc' }
       })
     ).toBe('confirmed');

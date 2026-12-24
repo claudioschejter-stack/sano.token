@@ -172,6 +172,15 @@ export function CryptoWalletPanel({
   const hasEnoughSanova =
     balanceUsdc != null && Number.isFinite(balanceUsdc) && balanceUsdc + 1e-9 >= amountUsdc;
 
+  // New deposit amount → re-snapshot baseline; never inherit a prior wait.
+  useEffect(() => {
+    if (mode !== 'deposit') return;
+    depositBaselineRef.current = null;
+    if (phaseRef.current === 'done') {
+      setPhase('needs_funds');
+    }
+  }, [amountUsdc, mode]);
+
   const quoteTtlSec = Math.max(
     10,
     Number(cryptoWallet.networkFeeQuoteTtlSec) || GAS_QUOTE_TTL_SEC
@@ -976,25 +985,18 @@ export function CryptoWalletPanel({
           if (!cancelled && bal != null) applyKnownBalance(bal);
         }
 
-        // Deposit success = balance rose by the requested amount (or a matching
-        // inbound was recorded). Prior wallet balance alone must never win.
+        // Deposit success = on-chain balance rose by the requested amount from
+        // the session baseline. Prior funds alone must never win.
         if (mode === 'deposit') {
           const bal = balanceRef.current;
           if (bal != null && depositBaselineRef.current == null) {
             depositBaselineRef.current = bal;
           }
           const baseline = depositBaselineRef.current;
+          if (baseline == null || bal == null) return;
           const need = Math.max(requiredRef.current, 0);
-          const gained =
-            bal != null && baseline != null && bal + 1e-9 >= baseline + need;
-          const inboundMatch = (data.newInbounds ?? []).some((row) => {
-            const amt =
-              row && typeof row === 'object' && 'amountUsd' in row
-                ? Number((row as { amountUsd?: number }).amountUsd)
-                : NaN;
-            return Number.isFinite(amt) && amt + 1e-9 >= need * 0.95;
-          });
-          if (gained || inboundMatch) {
+          if (need <= 0) return;
+          if (bal + 1e-9 >= baseline + need) {
             setPhase('done');
             onFundedRef.current?.();
           }
