@@ -16,10 +16,23 @@ export function deriveSettlementPhase(input: {
   if (input.kind === 'deposit') {
     const status = input.depositStatus ?? '';
     const meta = input.depositMetadata ?? {};
-    if (status === 'CONFIRMED') return 'confirmed';
     if (status === 'FAILED' || status === 'EXPIRED') return 'failed';
     if (status === 'MANUAL_REVIEW' && meta.awaitingTreasuryUsdc) return 'awaiting_usdc';
     if (status === 'MANUAL_REVIEW') return 'fiat_paid';
+    if (status === 'CONFIRMED') {
+      // Fiat rails credit the ledger before treasury→Privy delivery. "confirmed"
+      // for deposit UX means USDC is actually in the investor Privy wallet.
+      if (meta.privyWalletFunded === true) return 'confirmed';
+      if (typeof meta.privyFundedTxHash === 'string' && meta.privyFundedTxHash.startsWith('0x')) {
+        return 'confirmed';
+      }
+      // Direct crypto inbound to Privy (no float step).
+      if (meta.autoDetected === true || meta.custody === 'privy_wallet') return 'confirmed';
+      if (meta.awaitingTreasuryUsdc === true || meta.settlementPolicy === 'treasury_first') {
+        return 'awaiting_usdc';
+      }
+      return 'confirmed';
+    }
     return 'awaiting_payment';
   }
 

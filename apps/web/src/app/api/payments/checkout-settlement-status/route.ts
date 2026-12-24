@@ -39,6 +39,13 @@ export async function GET(request: Request) {
     try {
       if (mode === 'deposit') {
         await scanTreasuryForPendingUsdcDeposit(referenceId);
+        // Float path: push ledger USDC to the investor Privy wallet on Base.
+        const { deliverLocalRailDepositUsdcToPrivy } = await import(
+          '../../../../lib/payments/localRailDepositPrivyFunding'
+        );
+        await deliverLocalRailDepositUsdcToPrivy(referenceId).catch((error) => {
+          console.info('[checkout/settlement-status] privy funding', referenceId, error);
+        });
       }
       await scanAwaitingTreasuryUsdcSettlements();
     } catch (error) {

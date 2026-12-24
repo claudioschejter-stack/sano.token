@@ -418,20 +418,32 @@ export function CryptoWalletPanel({
     ]
   );
 
-  const applyKnownBalance = useCallback((next: number) => {
-    if (!Number.isFinite(next)) return;
-    balanceRef.current = next;
-    setBalanceUsdc(next);
-    if (phaseRef.current === 'done' || phaseRef.current === 'settling') return;
+  const applyKnownBalance = useCallback(
+    (next: number) => {
+      if (!Number.isFinite(next)) return;
+      balanceRef.current = next;
+      setBalanceUsdc(next);
+      if (phaseRef.current === 'done' || phaseRef.current === 'settling') return;
 
-    const need = requiredRef.current;
-    if (next + 1e-9 >= need) {
-      setPhase('ready');
-      setPayPath((current) => (current === 'external' ? current : 'sanova'));
-    } else {
-      setPhase('needs_funds');
-    }
-  }, []);
+      // Deposit: existing balance must never look like "ready/paid" — wait for new USDC.
+      if (mode === 'deposit') {
+        if (depositBaselineRef.current == null) {
+          depositBaselineRef.current = next;
+        }
+        setPhase('needs_funds');
+        return;
+      }
+
+      const need = requiredRef.current;
+      if (next + 1e-9 >= need) {
+        setPhase('ready');
+        setPayPath((current) => (current === 'external' ? current : 'sanova'));
+      } else {
+        setPhase('needs_funds');
+      }
+    },
+    [mode]
+  );
 
   const readClientBalance = useCallback(async (wallet: string): Promise<number | null> => {
     try {
@@ -964,21 +976,25 @@ export function CryptoWalletPanel({
           if (!cancelled && bal != null) applyKnownBalance(bal);
         }
 
-        // Deposit success must mean NEW USDC arrived — not that the wallet
-        // already holds enough from earlier MP/crypto loads (that falsely
-        // flashed "¡Depósito recibido!" the moment you opened the panel).
+        // Deposit success = balance rose by the requested amount (or a matching
+        // inbound was recorded). Prior wallet balance alone must never win.
         if (mode === 'deposit') {
           const bal = balanceRef.current;
           if (bal != null && depositBaselineRef.current == null) {
             depositBaselineRef.current = bal;
           }
           const baseline = depositBaselineRef.current;
+          const need = Math.max(requiredRef.current, 0);
           const gained =
-            bal != null &&
-            baseline != null &&
-            bal + 1e-9 >= baseline + Math.max(requiredRef.current, 0);
-          const sawInbound = Boolean(data.newInbounds && data.newInbounds.length > 0);
-          if (sawInbound || gained) {
+            bal != null && baseline != null && bal + 1e-9 >= baseline + need;
+          const inboundMatch = (data.newInbounds ?? []).some((row) => {
+            const amt =
+              row && typeof row === 'object' && 'amountUsd' in row
+                ? Number((row as { amountUsd?: number }).amountUsd)
+                : NaN;
+            return Number.isFinite(amt) && amt + 1e-9 >= need * 0.95;
+          });
+          if (gained || inboundMatch) {
             setPhase('done');
             onFundedRef.current?.();
           }

@@ -123,6 +123,8 @@ export function PlatformWalletView({
 
   const [wallet, setWallet] = useState<WalletSummary | null>(null);
   const [onChainUsdc, setOnChainUsdc] = useState<number | null>(null);
+  /** On-chain snapshot when a deposit flow starts — success waits for a real increase. */
+  const depositBaselineUsdcRef = useRef<number | null>(null);
   const [isLoadingWallet, setIsLoadingWallet] = useState(true);
   const [activeTab, setActiveTab] = useState<WalletTab>('deposit');
   const [status, setStatus] = useState<'idle' | 'withdrawing'>('idle');
@@ -144,6 +146,11 @@ export function PlatformWalletView({
     const n = Number(depositAmount.replace(',', '.'));
     return Number.isFinite(n) && n > 0 ? n : 0;
   }, [depositAmount]);
+
+  useEffect(() => {
+    depositBaselineUsdcRef.current = null;
+    setSuccess(null);
+  }, [amountUsd]);
 
   const ledgerAvailable = Number(wallet?.account.available ?? 0);
   /** Spendable USDC in the investor Privy wallet on Base. */
@@ -602,9 +609,50 @@ export function PlatformWalletView({
               mode="deposit"
               ensureReference={ensureReference}
               onFunded={() => {
-                void loadWallet();
-                void loadOnChain();
-                setSuccess(w.depositFundedSuccess);
+                // Capture baseline once; then poll until Privy Base USDC actually rose.
+                void (async () => {
+                  try {
+                    const snap = await fetch('/api/wallet/privy-inbound/watch', { cache: 'no-store' });
+                    const snapData = (await snap.json()) as { balanceUsdc?: number };
+                    if (typeof snapData.balanceUsdc === 'number') {
+                      setOnChainUsdc(snapData.balanceUsdc);
+                      if (depositBaselineUsdcRef.current == null) {
+                        depositBaselineUsdcRef.current = snapData.balanceUsdc;
+                      }
+                    }
+                  } catch {
+                    if (depositBaselineUsdcRef.current == null && onChainUsdc != null) {
+                      depositBaselineUsdcRef.current = onChainUsdc;
+                    }
+                  }
+                  const baseline = depositBaselineUsdcRef.current ?? 0;
+                  const target = baseline + amountUsd;
+                  let attempts = 0;
+                  const finishIfCredited = async () => {
+                    attempts += 1;
+                    await loadWallet();
+                    try {
+                      const res = await fetch('/api/wallet/privy-inbound/watch', { cache: 'no-store' });
+                      const data = (await res.json()) as { balanceUsdc?: number };
+                      const bal = typeof data.balanceUsdc === 'number' ? data.balanceUsdc : null;
+                      if (bal != null) setOnChainUsdc(bal);
+                      if (bal != null && bal + 1e-6 >= target) {
+                        depositBaselineUsdcRef.current = null;
+                        setSuccess(w.depositFundedSuccess);
+                        return true;
+                      }
+                    } catch {
+                      /* keep polling */
+                    }
+                    return false;
+                  };
+                  if (await finishIfCredited()) return;
+                  const id = window.setInterval(() => {
+                    void finishIfCredited().then((done) => {
+                      if (done || attempts >= 45) window.clearInterval(id);
+                    });
+                  }, 4000);
+                })();
               }}
               onError={(message) => setError(message)}
             />

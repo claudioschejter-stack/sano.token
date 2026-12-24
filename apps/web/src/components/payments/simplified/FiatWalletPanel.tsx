@@ -276,9 +276,19 @@ export function FiatWalletPanel({
 
   const confirmedBanner = (
     <div className="flex flex-col items-center gap-2 rounded-xl border border-terminal-success/40 bg-terminal-success/10 px-4 py-6 text-center">
-      <CheckCircle2 size={28} className="text-terminal-success" />
-      <p className="text-sm font-bold text-terminal-success">{sc.fiatWalletPaymentReceivedTitle}</p>
-      <p className="text-xs text-terminal-muted">{sc.fiatWalletPaymentReceivedBody}</p>
+      {mode === 'deposit' ? (
+        <Loader2 size={28} className="animate-spin text-terminal-primary" />
+      ) : (
+        <CheckCircle2 size={28} className="text-terminal-success" />
+      )}
+      <p
+        className={`text-sm font-bold ${mode === 'deposit' ? 'text-terminal-primary' : 'text-terminal-success'}`}
+      >
+        {mode === 'deposit' ? sc.fiatWalletDepositFiatPaidTitle : sc.fiatWalletPaymentReceivedTitle}
+      </p>
+      <p className="text-xs text-terminal-muted">
+        {mode === 'deposit' ? sc.fiatWalletDepositAwaitingUsdcBody : sc.fiatWalletPaymentReceivedBody}
+      </p>
     </div>
   );
 

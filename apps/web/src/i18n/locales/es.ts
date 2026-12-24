@@ -3012,6 +3012,9 @@ export const es = {
     fiatWalletErrorPreparing: 'No pudimos preparar el pago. Intentá nuevamente.',
     fiatWalletPaymentReceivedTitle: '¡Pago recibido!',
     fiatWalletPaymentReceivedBody: 'Estamos confirmando la acreditación en tu cuenta.',
+    fiatWalletDepositFiatPaidTitle: 'Pago fiat recibido',
+    fiatWalletDepositAwaitingUsdcBody:
+      'Confirmamos tu pago. Estamos acreditando USDC en tu wallet Sanova (Base). El saldo se actualiza solo cuando el USDC llega on-chain.',
     fiatWalletGeneratingQr: 'Generando tu QR de pago…',
     fiatWalletMpInteroperableBadge: '✓ QR Interoperable — acepta MODO y Mercado Pago',
     fiatWalletAmountPrefilledNote: 'El monto ({amount}) ya está cargado — solo tenés que confirmar el pago en tu billetera.',

@@ -24,7 +24,21 @@ describe('deriveSettlementPhase', () => {
       deriveSettlementPhase({
         kind: 'deposit',
         depositStatus: 'CONFIRMED',
-        depositMetadata: {}
+        depositMetadata: { settlementPolicy: 'treasury_first', awaitingTreasuryUsdc: true }
+      })
+    ).toBe('awaiting_usdc');
+    expect(
+      deriveSettlementPhase({
+        kind: 'deposit',
+        depositStatus: 'CONFIRMED',
+        depositMetadata: { privyWalletFunded: true, privyFundedTxHash: '0xabc' }
+      })
+    ).toBe('confirmed');
+    expect(
+      deriveSettlementPhase({
+        kind: 'deposit',
+        depositStatus: 'CONFIRMED',
+        depositMetadata: { autoDetected: true, custody: 'privy_wallet' }
       })
     ).toBe('confirmed');
   });
