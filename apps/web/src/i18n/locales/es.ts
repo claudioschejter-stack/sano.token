@@ -1970,7 +1970,7 @@ export const es = {
       incomeDesc: 'Distribuciones semanales o mensuales del flujo operativo, liquidadas on-chain.',
       liquidityTitle: 'Liquidez programada',
       liquidityDesc:
-        'Salida sujeta a política del Fiduciario: recompra de tesorería del Compartimento o mercado secundario interno autorizado. Sin pools públicos ni negociación libre.',
+        'Salida libre mediante recompra de tesorería de la Plataforma o mercado secundario.',
       complianceTitle: 'Cumplimiento primero',
       complianceDesc:
         'KYC, disclosure legal de documentación del mundo real y registros on-chain auditables.'

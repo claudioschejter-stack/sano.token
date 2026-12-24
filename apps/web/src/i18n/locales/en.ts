@@ -1946,7 +1946,7 @@ export const en = {
       incomeDesc: "Weekly or monthly distributions of operational flow, settled on-chain.",
       liquidityTitle: "Scheduled liquidity",
       liquidityDesc:
-        "Exit subject to Fiduciary policy: Compartment treasury buyback or authorized internal secondary market. No public pools or free trading.",
+        "Free exit via Platform treasury buyback or secondary market.",
       complianceTitle: "Compliance first",
       complianceDesc: "KYC, legal disclosure of real-world documentation and auditable on-chain records."
     },
