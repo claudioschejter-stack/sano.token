@@ -47,12 +47,19 @@ export async function getOrCreatePlatformWalletAccount(userId: string, investorI
 }
 
 export async function getPlatformWalletSummary(userId: string) {
-  // Remediations: MP QR showed "Pago recibido" but deposit never credited (missed webhook).
+  // Remediations: MP QR showed "Pago recibido" but deposit never credited (missed webhook),
+  // or ledger was credited without delivering USDC to the Privy wallet on Base.
   try {
     const { settlePaidMercadoPagoQrOrdersForUser } = await import('./mercadoPagoQr/service');
     await settlePaidMercadoPagoQrOrdersForUser(userId);
   } catch (error) {
     console.error('[getPlatformWalletSummary] settlePaidMercadoPagoQrOrdersForUser', error);
+  }
+  try {
+    const { deliverPendingLocalRailDepositsForUser } = await import('./localRailDepositPrivyFunding');
+    await deliverPendingLocalRailDepositsForUser(userId);
+  } catch (error) {
+    console.error('[getPlatformWalletSummary] deliverPendingLocalRailDepositsForUser', error);
   }
 
   const account = await getOrCreatePlatformWalletAccount(userId);

@@ -4,7 +4,7 @@ import { Contract, JsonRpcProvider, getAddress, isAddress } from 'ethers';
 import { getOrCreatePlatformWalletAccount } from '../payments/platformWalletService';
 import { calculateRentCommissionSplit } from '../commission/commissionService';
 import { debitProjectOperatingForDistribution } from '../yield/projectOperatingService';
-import { isPrivyEarnConfigured, privyTreasuryWalletId } from '../privy/config';
+import { privyAppId, privyTreasuryWalletId } from '../privy/config';
 import { PrivyServerWalletSigner } from '../privy/privyServerWalletSigner';
 
 const LIQUIDATED_CASH_STATUS = 'LIQUIDATED_CASH';
@@ -131,18 +131,29 @@ export async function sendUsdcRentToInvestorWallet(input: {
     process.env.BASE_USDC_TOKEN_ADDRESS?.trim() || '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
 
   // Bare private key fallback removed — treasury signing requires a Privy server wallet.
+  // Earn vault is not required to send USDC; app id + secret + treasury wallet id are.
+  const treasuryWalletId = privyTreasuryWalletId();
   const usesPrivyTreasury = Boolean(
-    isPrivyEarnConfigured() && privyTreasuryWalletId() && treasuryAddress && isAddress(treasuryAddress)
+    privyAppId() &&
+      process.env.PRIVY_APP_SECRET?.trim() &&
+      treasuryWalletId &&
+      treasuryAddress &&
+      isAddress(treasuryAddress)
   );
 
   if (!usesPrivyTreasury) {
-    return { status: 'SKIPPED', reason: 'PRIVY_TREASURY_NOT_CONFIGURED' };
+    return {
+      status: 'SKIPPED',
+      reason: !treasuryWalletId
+        ? 'PRIVY_TREASURY_WALLET_ID_NOT_CONFIGURED'
+        : 'PRIVY_TREASURY_NOT_CONFIGURED'
+    };
   }
 
   const provider = new JsonRpcProvider(await resolveRpcUrl(chainId));
   try {
     const wallet = new PrivyServerWalletSigner(
-      privyTreasuryWalletId(),
+      treasuryWalletId,
       getAddress(treasuryAddress!),
       provider,
       chainId

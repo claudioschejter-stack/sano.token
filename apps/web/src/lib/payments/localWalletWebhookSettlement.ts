@@ -170,6 +170,19 @@ export async function dispatchApprovedLocalWalletPayment(input: LocalWalletSettl
     }
   }
 
+  // Platform ledger credit is not what the wallet KPI shows — deliver USDC on Base.
+  if (deposit && creditsPlatformDepositOnFiatPaid(input.provider)) {
+    try {
+      const { deliverLocalRailDepositUsdcToPrivy } = await import('./localRailDepositPrivyFunding');
+      const funded = await deliverLocalRailDepositUsdcToPrivy(reference);
+      if (!funded.ok && funded.skipped) {
+        console.warn('[dispatchApprovedLocalWalletPayment] privy funding', reference, funded.skipped);
+      }
+    } catch (error) {
+      console.error('[dispatchApprovedLocalWalletPayment] privy funding failed', error);
+    }
+  }
+
   if (userId) {
     await recordFiatIdentityFromPayload(userId, input.provider, input.payload, reference);
   }

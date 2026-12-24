@@ -148,6 +148,8 @@ export function PlatformWalletView({
   const ledgerAvailable = Number(wallet?.account.available ?? 0);
   /** Spendable USDC in the investor Privy wallet on Base. */
   const availableUsdc = onChainUsdc ?? 0;
+  /** Total claim: on-chain Privy + platform ledger (fiat deposits pending Base delivery). */
+  const totalAvailableUsdc = availableUsdc + (Number.isFinite(ledgerAvailable) ? ledgerAvailable : 0);
 
   const formatUsdc = (value: number) =>
     `${new Intl.NumberFormat(intlLocale, {
@@ -473,18 +475,37 @@ export function PlatformWalletView({
         </div>
       ) : null}
 
-      {/* Saldo USDC on-chain (wallet Sanova) */}
+      {/* Saldo USDC: Privy on-chain + platform ledger (MP/fiat deposits) */}
       <section className="overflow-hidden rounded-2xl border border-terminal-border bg-gradient-to-br from-terminal-card via-terminal-card to-terminal-primary/10 p-5 sm:p-6">
         <p className="text-xs font-semibold uppercase tracking-[0.14em] text-terminal-muted">
           {w.kpiAvailable}
         </p>
         <p className="mt-2 font-mono text-4xl font-bold tracking-tight text-terminal-primary sm:text-5xl">
-          {onChainUsdc == null ? '—' : formatUsdc(onChainUsdc)}
+          {onChainUsdc == null && !wallet ? '—' : formatUsdc(totalAvailableUsdc)}
         </p>
         <p className="mt-2 text-sm text-terminal-muted">{w.kpiAvailableHint}</p>
+        {ledgerAvailable > 0.000001 ? (
+          <div className="mt-3 space-y-1 rounded-xl border border-terminal-border/80 bg-terminal-bg/40 px-3 py-2 text-xs text-terminal-muted">
+            <p>
+              En wallet Base:{' '}
+              <span className="font-mono text-terminal-text">
+                {onChainUsdc == null ? '—' : formatUsdc(onChainUsdc)}
+              </span>
+            </p>
+            <p>
+              Deposito acreditado (Mercado Pago / transferencia):{' '}
+              <span className="font-mono text-terminal-text">{formatUsdc(ledgerAvailable)}</span>
+            </p>
+            <p className="text-[11px] text-terminal-muted/90">
+              Esos USDC del deposito ya estan en tu cuenta Sanova. Se envian a tu wallet Base cuando
+              el treasury complete la transferencia; mientras tanto podes usarlos para comprar
+              tokens o retirar en pesos.
+            </p>
+          </div>
+        ) : null}
       </section>
 
-      {/* Tabs */}
+            {/* Tabs */}
       <div className="grid grid-cols-2 gap-2 rounded-2xl border border-terminal-border bg-terminal-card p-1.5">
         <button
           type="button"
