@@ -20,9 +20,14 @@ vi.mock('@sanova/database', () => ({
   }
 }));
 
+vi.mock('../localWalletWebhookSettlement', () => ({
+  dispatchApprovedLocalWalletPayment: vi.fn().mockResolvedValue({ ok: true })
+}));
+
 import { getMercadoPagoQrOrderApi } from './client';
 import { updateMercadoPagoQrOrderFromApi } from './repository';
 import { prisma } from '@sanova/database';
+import { dispatchApprovedLocalWalletPayment } from '../localWalletWebhookSettlement';
 
 describe('mercadoPagoQr webhookHandler', () => {
   afterEach(() => {
@@ -50,6 +55,8 @@ describe('mercadoPagoQr webhookHandler', () => {
       id: 'local-1',
       mpOrderId: 'ORD01TEST',
       mpPaymentId: 'PAY01TEST',
+      externalReference: 'dep-1',
+      amountArs: 18355.72,
       status: 'processed'
     } as never);
 
@@ -65,5 +72,14 @@ describe('mercadoPagoQr webhookHandler', () => {
       status: 'processed',
       mpPaymentId: 'PAY01TEST'
     });
+    expect(dispatchApprovedLocalWalletPayment).toHaveBeenCalledWith(
+      expect.objectContaining({
+        externalReference: 'dep-1',
+        provider: 'mercado_pago_qr',
+        providerPaymentId: 'PAY01TEST',
+        fiatCurrency: 'ARS',
+        localAmount: 18355.72
+      })
+    );
   });
 });

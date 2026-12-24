@@ -47,6 +47,14 @@ export async function getOrCreatePlatformWalletAccount(userId: string, investorI
 }
 
 export async function getPlatformWalletSummary(userId: string) {
+  // Remediations: MP QR showed "Pago recibido" but deposit never credited (missed webhook).
+  try {
+    const { settlePaidMercadoPagoQrOrdersForUser } = await import('./mercadoPagoQr/service');
+    await settlePaidMercadoPagoQrOrdersForUser(userId);
+  } catch (error) {
+    console.error('[getPlatformWalletSummary] settlePaidMercadoPagoQrOrdersForUser', error);
+  }
+
   const account = await getOrCreatePlatformWalletAccount(userId);
   const ledger = await prisma.platformWalletLedgerEntry.findMany({
     where: { userId },
@@ -414,7 +422,12 @@ export async function confirmPlatformDeposit(input: {
   if (deposit.status === 'CONFIRMED') {
     return serializeDeposit(deposit);
   }
-  if (deposit.expiresAt <= new Date()) {
+  // Provider/on-chain confirmation outranks the checkout TTL. Fiat collectors
+  // (MP QR) and MANUAL_REVIEW→treasury paths often confirm after expiresAt.
+  const hasProviderConfirmation = Boolean(
+    input.providerPaymentId?.trim() || input.txHash?.trim() || deposit.status === 'MANUAL_REVIEW'
+  );
+  if (deposit.expiresAt <= new Date() && !hasProviderConfirmation) {
     const expired = await prisma.platformDeposit.update({
       where: { id: deposit.id },
       data: { status: 'EXPIRED' }

@@ -1,5 +1,6 @@
 import { prisma } from '@sanova/database';
 import { dispatchFiatRailTreasuryWebhook } from './fiatRailTreasurySettlement';
+import { dispatchPaymentWebhook } from './paymentWebhookDispatch';
 import { enqueueFiatToUsdcConversion } from './postPaymentSettlementOrchestrator';
 import { linkFiatIdentity } from '../investor/linkedFiatIdentityService';
 
@@ -14,6 +15,26 @@ export type LocalWalletSettlementInput = {
   localAmount?: number | null;
   payload: Record<string, unknown>;
 };
+
+/**
+ * Collectors where Sanova already received fiat in its merchant account.
+ * Platform wallet deposits credit the Sanova ledger immediately; cart/RWA
+ * purchases still wait for Base USDC (treasury-first via fiat rail).
+ * Macro stays treasury-first — it depends on Ripio for ARS→USDC.
+ */
+function creditsPlatformDepositOnFiatPaid(provider: string): boolean {
+  const normalized = provider.trim().toLowerCase().replace(/-/g, '_');
+  return (
+    normalized === 'mercado_pago' ||
+    normalized === 'mercado_pago_qr' ||
+    normalized === 'mercado_pago_pix' ||
+    normalized === 'mercadopago' ||
+    normalized === 'mercadopago_pix' ||
+    normalized === 'modo' ||
+    normalized.includes('mercado_pago') ||
+    normalized.includes('mercadopago')
+  );
+}
 
 function resolveReference(input: LocalWalletSettlementInput): string | null {
   const direct = input.externalReference?.trim();
@@ -60,18 +81,10 @@ export async function dispatchApprovedLocalWalletPayment(input: LocalWalletSettl
             ? input.payload.amount
             : undefined;
 
-  const result = await dispatchFiatRailTreasuryWebhook({
-    externalReference: reference,
-    provider: input.provider,
-    providerPaymentId: input.providerPaymentId ?? reference,
-    paid: true,
-    failed: false,
-    treasuryTxnHash: null,
-    payload: {
-      ...input.payload,
-      ...(amountUsd !== undefined ? { amountUsd } : {})
-    }
-  });
+  const settlementPayload = {
+    ...input.payload,
+    ...(amountUsd !== undefined ? { amountUsd } : {})
+  };
 
   let userId: string | null = null;
   let userEmail: string | null = null;
@@ -81,6 +94,29 @@ export async function dispatchApprovedLocalWalletPayment(input: LocalWalletSettl
     where: { id: reference },
     select: { userId: true, amountUsd: true }
   });
+
+  // Deposits via MP/MODO/Pix: credit Sanova wallet now (ARS already collected).
+  // Cart/Macro: keep treasury-first until USDC is on Base.
+  const result =
+    deposit && creditsPlatformDepositOnFiatPaid(input.provider)
+      ? await dispatchPaymentWebhook({
+          externalReference: reference,
+          provider: input.provider,
+          providerPaymentId: input.providerPaymentId ?? reference,
+          paid: true,
+          failed: false,
+          payload: settlementPayload
+        })
+      : await dispatchFiatRailTreasuryWebhook({
+          externalReference: reference,
+          provider: input.provider,
+          providerPaymentId: input.providerPaymentId ?? reference,
+          paid: true,
+          failed: false,
+          treasuryTxnHash: null,
+          payload: settlementPayload
+        });
+
   if (deposit) {
     userId = deposit.userId;
     conversionAmount = amountUsd ?? deposit.amountUsd.toNumber();

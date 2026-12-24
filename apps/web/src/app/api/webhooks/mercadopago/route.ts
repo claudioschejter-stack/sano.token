@@ -85,7 +85,10 @@ function mercadoPagoWebhookDataId(request: Request, event: { data?: { id?: strin
   return null;
 }
 
-/** MP ya no confirma compras ni depósitos: fiat→USDC Base se liquida vía Ripio + verificación on-chain. */
+/**
+ * MP QR/Pix deposits credit the Sanova ledger when fiat is collected.
+ * Cart/RWA and Macro stay treasury-first (USDC on Base before delivery).
+ */
 export async function POST(request: Request) {
   const payload = await request.text();
   const signature = request.headers.get('x-signature');

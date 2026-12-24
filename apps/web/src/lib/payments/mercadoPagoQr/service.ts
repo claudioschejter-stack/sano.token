@@ -20,6 +20,7 @@ import {
   updateMercadoPagoQrOrderFromApi,
   upsertMercadoPagoQrOrderFromApi
 } from './repository';
+import { PAID_QR_ORDER_STATUSES, settleMercadoPagoQrOrderIfPaid } from './settlePaidOrder';
 import type {
   CreateMercadoPagoQrOrderInput,
   MercadoPagoQrMode,
@@ -95,10 +96,15 @@ export async function createMercadoPagoQrOrderForUser(input: {
     externalReference: input.payload.external_reference
   });
   if (existingByRef) {
+    if (PAID_QR_ORDER_STATUSES.has(existingByRef.status)) {
+      // Payment already captured — credit Sanova now (poll/webhook may have missed it).
+      await settleMercadoPagoQrOrderIfPaid(existingByRef);
+      return toMercadoPagoQrOrderView(existingByRef);
+    }
     const amountMatches =
       Math.abs(Number(existingByRef.amountArs) - input.payload.amount) < 0.05;
     const notExpired = !existingByRef.expiresAt || existingByRef.expiresAt.getTime() > Date.now();
-    const reusableStatus = !['canceled', 'cancelled', 'expired', 'rejected', 'processed', 'paid'].includes(
+    const reusableStatus = !['canceled', 'cancelled', 'expired', 'rejected'].includes(
       existingByRef.status
     );
     if (amountMatches && notExpired && reusableStatus && existingByRef.qrData) {
@@ -145,6 +151,9 @@ export async function getMercadoPagoQrOrderStatusForUser(input: {
 
   const apiOrder = await getMercadoPagoQrOrderApi(local.mpOrderId);
   const updated = await updateMercadoPagoQrOrderFromApi(local.id, apiOrder);
+  // Poll path must settle too — UI shows "Pago recibido" from status alone;
+  // without this, a missed webhook never credits Sanova USDC.
+  await settleMercadoPagoQrOrderIfPaid(updated);
   return toMercadoPagoQrOrderView(updated);
 }
 
@@ -207,7 +216,36 @@ export async function syncMercadoPagoQrOrderByMpOrderId(mpOrderId: string): Prom
   }
 
   const apiOrder = await getMercadoPagoQrOrderApi(mpOrderId);
-  await updateMercadoPagoQrOrderFromApi(local.id, apiOrder);
+  const updated = await updateMercadoPagoQrOrderFromApi(local.id, apiOrder);
+  await settleMercadoPagoQrOrderIfPaid(updated);
+}
+
+/**
+ * Safety net: paid QR orders whose Sanova deposit/cart was never credited
+ * (missed webhook / poll stopped after "Pago recibido").
+ */
+export async function settlePaidMercadoPagoQrOrdersForUser(userId: string): Promise<number> {
+  const paidOrders = await prisma.mercadoPagoQrOrder.findMany({
+    where: {
+      userId,
+      status: { in: [...PAID_QR_ORDER_STATUSES] }
+    },
+    orderBy: { updatedAt: 'desc' },
+    take: 20
+  });
+
+  let settled = 0;
+  for (const order of paidOrders) {
+    try {
+      const result = await settleMercadoPagoQrOrderIfPaid(order);
+      if (result && !('ignored' in result && result.ignored)) {
+        settled += 1;
+      }
+    } catch (error) {
+      console.error('[settlePaidMercadoPagoQrOrdersForUser]', order.id, error);
+    }
+  }
+  return settled;
 }
 
 export function mapMercadoPagoQrServiceError(error: unknown): { status: number; code: string } {

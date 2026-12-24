@@ -240,9 +240,15 @@ export async function enqueueFiatToUsdcConversion(input: {
     conversionProvider = 'treasury_ops';
     conversionBlockedReason = 'RIPIO_ONRAMP_ARS_ONLY';
   } else if (ripioConfigured() && input.userId && input.userEmail) {
-    const exactArs = macro ? resolveMacroLocalArs({ fiatCurrency, localAmount: input.localAmount, prior: priorMeta }) : null;
+    const exactArs = macro
+      ? resolveMacroLocalArs({ fiatCurrency, localAmount: input.localAmount, prior: priorMeta })
+      : fiatCurrency === 'ARS' && typeof input.localAmount === 'number' && input.localAmount > 0
+        ? input.localAmount
+        : null;
     const paymentOptionRail =
-      input.provider.includes('pix') || input.provider === 'mercado_pago'
+      input.provider.includes('pix') ||
+      input.provider === 'mercado_pago' ||
+      input.provider.includes('mercado_pago')
         ? 'mercado_pago'
         : macro
           ? 'bank_transfer'
