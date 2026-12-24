@@ -114,11 +114,13 @@ function HeroActions({
   primary,
   secondary,
   trustLine,
+  disclaimer,
   showTrustLine = true
 }: {
   primary: string;
   secondary: string;
   trustLine: string;
+  disclaimer?: string;
   showTrustLine?: boolean;
 }) {
   return (
@@ -133,6 +135,7 @@ function HeroActions({
         </a>
       </div>
       {showTrustLine ? <p className="mt-4 text-sm text-slate-400">{trustLine}</p> : null}
+      {disclaimer ? <p className="mt-3 text-xs leading-relaxed text-slate-500">{disclaimer}</p> : null}
     </div>
   );
 }
@@ -199,6 +202,7 @@ export function LandingPage({ initialFeed, youtubeVideos }: LandingPageProps) {
                 primary={l.hero.ctaPrimary}
                 secondary={l.hero.ctaSecondary}
                 trustLine={l.hero.trustLine}
+                disclaimer={l.cta.disclaimer}
               />
             </div>
           </div>
@@ -213,6 +217,7 @@ export function LandingPage({ initialFeed, youtubeVideos }: LandingPageProps) {
                 primary={l.hero.ctaPrimary}
                 secondary={l.hero.ctaSecondary}
                 trustLine={l.hero.trustLine}
+                disclaimer={l.cta.disclaimer}
               />
             </div>
           </div>
@@ -297,6 +302,7 @@ export function LandingPage({ initialFeed, youtubeVideos }: LandingPageProps) {
           <h2 className="text-3xl font-bold md:text-4xl">{l.cta.title}</h2>
           <p className="mt-4 text-base text-blue-100 md:text-lg">{l.cta.subtitle}</p>
           <MarketplaceCtaLink className="mt-8">{l.cta.button}</MarketplaceCtaLink>
+          <p className="mt-6 text-xs leading-relaxed text-blue-100/80">{l.cta.disclaimer}</p>
         </div>
       </section>
 

@@ -2,16 +2,16 @@ export const en = {
   meta: {
     title: "Sanova Global — Vaca Muerta RWA Investment | Tokenized Real Estate USDC",
     description:
-      "Invest in tokenized real estate and RWA assets in Vaca Muerta, Argentina. Private placement with USDC income, KYC compliance, and on-chain dividend distribution. APY up to 12.8%.",
+      "Invest in tokenized real estate and RWA assets in Vaca Muerta, Argentina. Independent Financial Trusts under CNV Automatic Public Offering authorization, tokenization via PSAV, USDC income, and KYC/AML. APY up to 12.8%.",
     keywords:
-      "Vaca Muerta tokenization, Token Vaca Muerta, RWA tokens Argentina, Sanova, Sanova Global, Sanova RWA, Sanova Capital, tokenized real estate USDC, real estate tokenizado Argentina, RWA investment Vaca Muerta, Añelo investment, Añelo real estate, Neuquén real estate investment, Argentina shale investment, USDC yield real estate, Vaca Muerta yield, RWA profitability, rental income USDC, ERC-4626 real estate tokens, DeFi real estate Argentina, Morpho RWA collateral, tokenization real assets, private placement Argentina, USDC dividends, shale infrastructure tokens",
+      "Vaca Muerta tokenization, Token Vaca Muerta, RWA tokens Argentina, Sanova, Sanova Global, Sanova RWA, Sanova Capital, tokenized real estate USDC, real estate tokenizado Argentina, RWA investment Vaca Muerta, CNV Financial Trust, PSAV, automatic public offering, Añelo investment, Añelo real estate, Neuquén real estate investment, Argentina shale investment, USDC yield real estate, Vaca Muerta yield, RWA profitability, rental income USDC, ERC-4626 real estate tokens, DeFi real estate Argentina, Morpho RWA collateral, tokenization real assets, USDC dividends, shale infrastructure tokens",
     ogImageAlt: "Sanova Global — Tokenized Real Estate in Vaca Muerta, Argentina",
     pwaTitle: "Sanova RWA"
   },
   legalPagesMeta: {
     termsTitle: "Legal Terms | Sanova Global",
     termsDescription:
-      "Legal Terms and Conditions of Use of Sanova Global SAS. Sanova Global RWA Trust, Compartments, private placement, whitelist, international assets, and ERC-4626 vaults (Base).",
+      "Legal Terms and Conditions of Use of Sanova Global S.A.S. sanovacapital.com technology platform, independent Financial Trusts, tokenization via PSAV, and CNV Automatic Public Offering regime.",
     privacyTitle: "Privacy Policy | Sanova Global",
     privacyDescription:
       "Privacy Policy of Sanova Global SAS. Sanova Global RWA Trust, Compartments, KYC/AML, data protection law, and Web3 data handling.",
@@ -1856,20 +1856,21 @@ export const en = {
     languagesMenuLabel: "Languages",
     languageSelectAria: "Select language",
     hero: {
-      eyebrow: "Tokenized real estate",
+      eyebrow: "Tokenized real estate · CNV",
       title: "Own real assets in Vaca Muerta.\nReceive income on-chain.",
-      subtitle: "Vaca Muerta is not only the second gas reserve on the planet;It is the global epicenter of unconventional shale.Its accelerated growth has generated a critical deficit in strategic infrastructure.Through the tokenization of assets (RWA), Sanova Global connects global capital with prime real estate and commercial developments in the strategic corridor of the basin, supported by B2B rental contracts with the main energy operators.We offer direct exposure to Argentina's most dynamic sector with hard currency yields, strict regulatory compliance (KYC), and automated dividend settlement.",
+      subtitle:
+        "Vaca Muerta is not only the second gas reserve on the planet; it is the global epicenter of unconventional shale. Its accelerated growth has generated a critical deficit in strategic infrastructure. Real-estate projects are structured as independent Financial Trusts (a separate patrimony per property), whose negotiable securities — Participation Certificates or Debt Securities — are issued under the CNV Automatic Public Offering regime (up to 100 million UVAs per issuer) and digitally represented (tokenized) under CNV regulations RG 1069/25, 1081/25, 1150/26 and 1172/26. Sanova Global S.A.S. operates sanovacapital.com as technology originator/developer; tokenization, custody, KYC/AML and settlement are performed through a PSAV registered with the CNV, under a registered Financial Trustee.",
       subtitleLead:
         "Vaca Muerta is not only the second gas reserve on the planet; it is the global epicenter of unconventional shale. Its accelerated growth has generated a critical deficit in strategic infrastructure.",
       subtitleTail:
-        "Through the tokenization of assets (RWA), Sanova Global connects global capital with prime real estate and commercial developments in the strategic corridor of the basin, supported by B2B rental contracts with the main energy operators. We offer direct exposure to Argentina's most dynamic sector with hard currency yields, strict regulatory compliance (KYC), and automated dividend settlement.",
+        "Projects are structured as independent Financial Trusts whose negotiable securities are issued under CNV Automatic Public Offering authorization and tokenized under applicable regulations (RG 1069/25, 1081/25, 1150/26 and 1172/26). Sanova Global S.A.S. operates the platform as technology originator; tokenization, custody, KYC/AML and settlement run through a registered PSAV under a Financial Trustee. Exposure to the Vaca Muerta energy corridor with B2B contracts and USDC rent settlement.",
       heroYieldLabel: "YIELD",
       heroYieldValue: "12.80%",
       ctaPrimary: "Discover B2B cash flows",
       ctaSecondary: "How it works",
-      trustLine: "Regulatory frameworks · KYC/AML · On-chain distributions in USDC",
-      heroBadgeTitle: "Private placement",
-      heroBadgeSubtitle: "RWA infrastructure · KYC-gated access",
+      trustLine: "Financial Trusts · CNV automatic authorization · PSAV · KYC/AML",
+      heroBadgeTitle: "CNV public offering",
+      heroBadgeSubtitle: "Automatic authorization · separate patrimony",
       heroImageAlt:
         "Field operator with smartphone and Sanova Energy Yields holographic dashboard",
       heroBadgeDetail: "Sanova Energy Yields · APY 12.8% · USDC"
@@ -1877,9 +1878,9 @@ export const en = {
     trustBadges: {
       ariaLabel: "Institutional guarantees",
       labels: [
-        "Automated on-chain settlement",
-        "Real Estate Legal Audit",
-        "Strict and institutional compliance"
+        "Separate patrimony per property",
+        "Registered Financial Trustee",
+        "Tokenization and custody via PSAV"
       ]
     },
     stats: {
@@ -1906,24 +1907,27 @@ export const en = {
       benefits: [
         "Inelastic Corporate Demand (B2B): Complexes rented to operators.",
         "Resilient Contracts: Cap Rates higher than the global market.",
-        "Structural Efficiency: Optimized fiscal and tax architecture.",
+        "Patrimonial ring-fencing: each property in an independent Financial Trust.",
         "Global Cash Flow (USDC): Cash dividends direct to your wallet."
       ],
       cta: "Explore Tokenized Assets"
     },
     howItWorks: {
       title: "Investing in four steps",
-      subtitle: "From discovery to on-chain ownership — for retail and institutional investors.",
+      subtitle:
+        "Each property is instrumented in an independent Financial Trust; securities are tokenized through a PSAV registered with the CNV.",
       step1Title: "Complete your Data (KYC).",
-      step1Desc: "Verify your identity once.Sanova integrates regulated onboarding providers.",
+      step1Desc:
+        "Verify your identity (KYC/AML) through the PSAV that custodies and settles the tokens, under Law 25,246 and UIF rules.",
       step2Title: "Choose a property.",
       step2Desc:
-        "Explore tokenized assets with contract information and placement progress after verified platform access.",
+        "Each project belongs to a distinct Financial Trust (separate patrimony): contingencies or results of one property do not affect the others.",
       step3Title: "Receive distributions.",
-      step3Desc: "Rental income reaches your wallet in USDC.Monitoring on the investor portal.",
+      step3Desc:
+        "Participate in tokenized Participation Certificates or Debt Securities; rents reach your wallet in USDC per each issuance's information supplement.",
       step4Title: "Participate in the Secondary Market.",
       step4Desc:
-        "Secondary transfers only among enabled investors, with KYC, fiduciary approval and whitelist."
+        "Secondary transfers among enabled investors, with KYC/AML via PSAV, whitelist and rules of the issuance's Financial Trustee."
     },
     youtube: {
       title: "Sanova on YouTube",
@@ -1935,7 +1939,8 @@ export const en = {
     },
     featured: {
       title: "Featured properties",
-      subtitle: "Real-world assets with transparent token economy.",
+      subtitle:
+        "Each opportunity corresponds to an independent Financial Trust, with separate patrimony and its own issuance documentation.",
       viewAll: "See all listings",
       soldPercent: "{percent}% placed",
       apyBadge: "{apy}% APY"
@@ -1943,24 +1948,29 @@ export const en = {
     benefits: {
       title: "Why Sanova RWA",
       incomeTitle: "Recurring income",
-      incomeDesc: "Weekly or monthly distributions of operational flow, settled on-chain.",
-      liquidityTitle: "Scheduled liquidity",
+      incomeDesc:
+        "Operating-flow distributions per each issuance's information supplement, settled on-chain in USDC.",
+      liquidityTitle: "Patrimonial ring-fencing",
       liquidityDesc:
-        "Free exit via Platform treasury buyback or secondary market.",
-      complianceTitle: "Compliance first",
-      complianceDesc: "KYC, legal disclosure of real-world documentation and auditable on-chain records."
+        "One Financial Trust per property: results or contingencies of one project do not transfer to the others.",
+      complianceTitle: "CNV / PSAV framework",
+      complianceDesc:
+        "Sanova Global S.A.S. operates the technology platform as originator/developer and does not custody funds or securities. Issuance under CNV automatic authorization (up to 100 million UVAs per issuer); tokenization, custody, KYC/AML and settlement via a registered PSAV under a registered Financial Trustee (RG 1069/25, 1081/25, 1150/26 and 1172/26)."
     },
     cta: {
       title: "Start your real asset portfolio",
       subtitle: "Access tokenized real estate with institutional standard.",
-      button: "Open marketplace"
+      button: "Open marketplace",
+      disclaimer:
+        "Investment involves risks specific to each trust project. Each issuance has its own information supplement or prospectus. Automatic public-offering authorization does not imply a CNV opinion on the suitability or profitability of the asset."
     },
     footer: {
       navAria: "Footer",
-      tagline: "RWA · Tokenized real estate",
+      tagline:
+        "Sanova Global S.A.S. operates sanovacapital.com as origination technology infrastructure. Tokenization, custody, KYC/AML and settlement are performed through a PSAV registered with the CNV, under a registered Financial Trustee.",
       disclaimer:
-        "Private placement of fiduciary shares linked to Compartments of the Sanova Global RWA Trust. Does not constitute a public offering of negotiable securities nor a CNV-registered issuance (Law 26,831, Art. 2). Sanova Global SAS acts as fiduciary and technological administrator; assets do not form part of its corporate patrimony. All investment involves risk. See Legal Terms and Privacy Policy.",
-      rights: "© 2026 Sanova Global SAS.All rights reserved.",
+        "Legal notice: investment involves risks specific to each Financial Trust. Each issuance has its own information supplement or prospectus. CNV automatic public-offering authorization (up to 100 million UVAs per issuer) does not imply a CNV opinion on suitability or profitability. Sanova Global S.A.S. does not custody funds or securities; digital representation, custody and settlement run via a registered PSAV. This site is not financial advice or an investment recommendation. See Legal Terms and Privacy Policy.",
+      rights: "© 2026 Sanova Global S.A.S. All rights reserved.",
       about: "About us",
       faq: "FAQ",
       contact: "Contact",
@@ -2234,9 +2244,9 @@ export const en = {
     backHome: "Back to home"
   },
   legal: {
-    bannerTitle: "Private placement · Not a CNV public offering",
+    bannerTitle: "CNV public offering · Automatic authorization",
     bannerText:
-      "Restricted access for identified investors (KYC/AML). Shares are non-transferable except with fiduciary authorization and whitelist. Not a public offering or investment recommendation.",
+      "Issuances under CNV Automatic Public Offering authorization and tokenization via PSAV. Each project is an independent Financial Trust. Authorization does not imply a CNV opinion on suitability or profitability. Not an investment recommendation.",
     termsLink: "Legal Terms",
     privacyLink: "Privacy Policy",
     portalFooterTerms: "Terms",

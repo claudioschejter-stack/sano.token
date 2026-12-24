@@ -9,5 +9,5 @@ export const LEGAL_SITE_URL =
 export const PRIVACY_POLICY_LAST_UPDATED_ES = '31 de mayo de 2026';
 export const PRIVACY_POLICY_LAST_UPDATED_EN = 'May 31, 2026';
 
-export const LEGAL_TERMS_LAST_UPDATED_ES = '31 de mayo de 2026';
-export const LEGAL_TERMS_LAST_UPDATED_EN = 'May 31, 2026';
+export const LEGAL_TERMS_LAST_UPDATED_ES = '24 de diciembre de 2026';
+export const LEGAL_TERMS_LAST_UPDATED_EN = 'December 24, 2026';

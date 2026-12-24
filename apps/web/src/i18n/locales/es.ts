@@ -4,16 +4,16 @@ export const es = {
   meta: {
     title: 'Sanova Global — Inversión Vaca Muerta | Tokens RWA e Inmuebles Tokenizados',
     description:
-      'Invertí en inmuebles y activos reales tokenizados (RWA) en Vaca Muerta, Argentina. Colocación privada con rentas en USDC, cumplimiento KYC y distribución de dividendos on-chain. APY hasta 12.8%.',
+      'Invertí en inmuebles y activos reales tokenizados (RWA) en Vaca Muerta, Argentina. Fideicomisos Financieros independientes bajo Oferta Pública con Autorización Automática de la CNV, tokenización vía PSAV, rentas en USDC y KYC/AML. APY hasta 12.8%.',
     keywords:
-      'tokenización Vaca Muerta, Token Vaca Muerta, tokens RWA Argentina, Sanova, Sanova Global, Sanova RWA, Sanova Capital, inversión inmobiliaria tokenizada Argentina, real estate tokenizado Argentina, RWA inversión Vaca Muerta, Añelo inversión, inmuebles Añelo, inmuebles Neuquén inversión, tokenización activos reales, rendimientos USDC real estate, rentabilidad Vaca Muerta, renta USDC, tokens ERC-4626 inmuebles, DeFi real estate Argentina, Morpho colateral RWA, colocación privada Argentina, rentas USDC, infraestructura shale tokens, inversión shale Argentina',
+      'tokenización Vaca Muerta, Token Vaca Muerta, tokens RWA Argentina, Sanova, Sanova Global, Sanova RWA, Sanova Capital, inversión inmobiliaria tokenizada Argentina, real estate tokenizado Argentina, RWA inversión Vaca Muerta, Fideicomiso Financiero CNV, PSAV, oferta pública autorización automática, Añelo inversión, inmuebles Añelo, inmuebles Neuquén inversión, tokenización activos reales, rendimientos USDC real estate, rentabilidad Vaca Muerta, renta USDC, tokens ERC-4626 inmuebles, DeFi real estate Argentina, Morpho colateral RWA, rentas USDC, infraestructura shale tokens, inversión shale Argentina',
     ogImageAlt: 'Sanova Global — Activos Reales Tokenizados en Vaca Muerta, Argentina',
     pwaTitle: 'Sanova RWA'
   },
   legalPagesMeta: {
     termsTitle: 'Términos Legales | Sanova Global',
     termsDescription:
-      'Términos Legales y Condiciones de Uso de Sanova Global SAS. Fideicomiso Sanova Global RWA, Compartimentos, colocación privada, whitelist, activos internacionales y bóvedas ERC-4626 (Base).',
+      'Términos Legales y Condiciones de Uso de Sanova Global S.A.S. Plataforma tecnológica sanovacapital.com, Fideicomisos Financieros independientes, tokenización vía PSAV y régimen CNV de Oferta Pública con Autorización Automática.',
     privacyTitle: 'Política de Privacidad | Sanova Global',
     privacyDescription:
       'Política de Privacidad de Sanova Global SAS. Fideicomiso Sanova Global RWA, Compartimentos, KYC/AML, Ley 25.326 y tratamiento de datos Web3.',
@@ -1872,21 +1872,21 @@ export const es = {
     languagesMenuLabel: 'Idiomas',
     languageSelectAria: 'Seleccionar idioma',
     hero: {
-      eyebrow: 'Real estate tokenizado',
+      eyebrow: 'Real estate tokenizado · CNV',
       title: 'Posea activos reales en Vaca Muerta.\nReciba rentas USDC on-chain.',
       subtitle:
-        'Vaca Muerta no es solo la segunda reserva de gas del planeta; es el epicentro global del shale no convencional. Su acelerado crecimiento ha generado un déficit crítico de infraestructura estratégica. A través de la tokenización de activos (RWA), Sanova Global conecta capital global con desarrollos inmobiliarios y comerciales prime en el corredor estratégico de la cuenca, respaldados por contratos de alquiler B2B con las principales operadoras energéticas. Ofrecemos exposición directa al sector más dinámico de Argentina con rendimientos en moneda dura, cumplimiento regulatorio (KYC) estricto y liquidación automatizada de dividendos.',
+        'Vaca Muerta no es solo la segunda reserva de gas del planeta; es el epicentro global del shale no convencional. Su acelerado crecimiento ha generado un déficit crítico de infraestructura estratégica. Los proyectos inmobiliarios se estructuran en Fideicomisos Financieros independientes (un patrimonio separado por cada propiedad), cuyos valores negociables —Certificados de Participación o Valores Representativos de Deuda— se emiten bajo el régimen de Oferta Pública con Autorización Automática de la CNV (hasta 100 millones de UVAs por emisor) y se representan digitalmente (tokenizan) conforme a las RG 1069/25, 1081/25, 1150/26 y 1172/26. Sanova Global S.A.S. opera sanovacapital.com como originador/desarrollador tecnológico; la tokenización, custodia, KYC/AML y liquidación se realizan a través de un PSAV inscripto ante la CNV, bajo administración de un Fiduciario Financiero registrado.',
       subtitleLead:
         'Vaca Muerta no es solo la segunda reserva de gas del planeta; es el epicentro global del shale no convencional. Su acelerado crecimiento ha generado un déficit crítico de infraestructura estratégica.',
       subtitleTail:
-        'A través de la tokenización de activos (RWA), Sanova Global conecta capital global con desarrollos inmobiliarios y comerciales prime en el corredor estratégico de la cuenca, respaldados por contratos de alquiler B2B con las principales operadoras energéticas. Ofrecemos exposición directa al sector más dinámico de Argentina con rendimientos en moneda dura, cumplimiento regulatorio (KYC) estricto y liquidación automatizada de dividendos.',
+        'Los proyectos se estructuran en Fideicomisos Financieros independientes cuyos valores negociables se emiten bajo Oferta Pública con Autorización Automática de la CNV y se tokenizan conforme a la normativa vigente (RG 1069/25, 1081/25, 1150/26 y 1172/26). Sanova Global S.A.S. opera la plataforma como originador tecnológico; tokenización, custodia, KYC/AML y liquidación corren por un PSAV registrado, bajo un Fiduciario Financiero. Exposición al corredor energético de Vaca Muerta con contratos B2B y liquidación de rentas en USDC.',
       heroYieldLabel: 'YIELD',
       heroYieldValue: '12,80%',
       ctaPrimary: 'Descubrir flujos de caja B2B',
       ctaSecondary: 'Cómo funciona',
-      trustLine: 'Marcos regulatorios · KYC/AML · Distribuciones on-chain en USDC',
-      heroBadgeTitle: 'Colocación privada',
-      heroBadgeSubtitle: 'Infraestructura RWA · acceso con KYC',
+      trustLine: 'Fideicomisos Financieros · Autorización automática CNV · PSAV · KYC/AML',
+      heroBadgeTitle: 'Oferta pública CNV',
+      heroBadgeSubtitle: 'Autorización automática · patrimonio separado',
       heroImageAlt:
         'Operadora en yacimiento con smartphone y panel holográfico Sanova Energy Yields',
       heroBadgeDetail: 'Sanova Energy Yields · APY 12.8% · USDC'
@@ -1894,9 +1894,9 @@ export const es = {
     trustBadges: {
       ariaLabel: 'Garantías institucionales',
       labels: [
-        'Liquidación automatizada on-chain',
-        'Auditoría Legal Inmobiliaria',
-        'Cumplimiento estricto e institucional'
+        'Patrimonio separado por propiedad',
+        'Fiduciario Financiero registrado',
+        'Tokenización y custodia vía PSAV'
       ]
     },
     stats: {
@@ -1928,7 +1928,7 @@ export const es = {
       benefits: [
         'Demanda Corporativa Inelástica (B2B): Complejos alquilados a operadoras.',
         'Contratos Resilientes: Cap Rates superiores al mercado global.',
-        'Eficiencia Estructural: Arquitectura fiscal e impositiva optimizada.',
+        'Aislamiento patrimonial: cada propiedad en un Fideicomiso Financiero independiente.',
         'Flujo de Caja Global (USDC): Dividendos en efectivo directo a su wallet.'
       ],
       cta: 'Explorar Activos Tokenizados'
@@ -1936,17 +1936,19 @@ export const es = {
     howItWorks: {
       title: 'Invierte en cuatro pasos',
       subtitle:
-        'Del descubrimiento a la titularidad on-chain — para inversores minoristas e institucionales.',
+        'Cada propiedad se instrumenta en un Fideicomiso Financiero independiente; los valores se tokenizan a través de un PSAV registrado ante la CNV.',
       step1Title: 'Completa tus Datos (KYC).',
-      step1Desc: 'Verifica tu identidad una vez. Sanova integra proveedores de onboarding regulados.',
+      step1Desc:
+        'Verificá tu identidad (KYC/AML) a través del PSAV que custodia y liquida los tokens, conforme a la Ley 25.246 y normativa UIF.',
       step2Title: 'Elige una propiedad.',
       step2Desc:
-        'Explorá activos tokenizados con información contractual y avance de colocación tras el acceso verificado a la plataforma.',
+        'Cada proyecto pertenece a un Fideicomiso Financiero distinto (patrimonio separado): las contingencias o resultados de una propiedad no afectan a las demás.',
       step3Title: 'Recibe distribuciones.',
-      step3Desc: 'Los ingresos por alquiler llegan a tu wallet en USDC. Seguimiento en el portal inversor.',
+      step3Desc:
+        'Participá en Certificados de Participación o Valores Representativos de Deuda tokenizados; las rentas llegan a tu wallet en USDC según el suplemento de cada emisión.',
       step4Title: 'Participa en el Mercado Secundario.',
       step4Desc:
-        'Transferencias secundarias solo entre inversores habilitados, con KYC, aprobación fiduciaria y whitelist.'
+        'Transferencias secundarias entre inversores habilitados, con KYC/AML vía PSAV, whitelist y reglas del Fiduciario Financiero de la emisión.'
     },
     youtube: {
       title: 'Sanova en YouTube',
@@ -1959,7 +1961,8 @@ export const es = {
     },
     featured: {
       title: 'Propiedades destacadas',
-      subtitle: 'Activos del mundo real con economía de tokens transparente.',
+      subtitle:
+        'Cada oportunidad corresponde a un Fideicomiso Financiero independiente, con patrimonio separado y documentación propia de la emisión.',
       viewAll: 'Ver todos los listados',
       soldPercent: '{percent}% colocado',
       apyBadge: '{apy}% APY'
@@ -1967,25 +1970,29 @@ export const es = {
     benefits: {
       title: '¿ Por qué Sanova RWA ?',
       incomeTitle: 'Ingresos recurrentes',
-      incomeDesc: 'Distribuciones semanales o mensuales del flujo operativo, liquidadas on-chain.',
-      liquidityTitle: 'Liquidez programada',
+      incomeDesc:
+        'Distribuciones del flujo operativo conforme al suplemento de cada emisión, liquidadas on-chain en USDC.',
+      liquidityTitle: 'Aislamiento patrimonial',
       liquidityDesc:
-        'Salida libre mediante recompra de tesorería de la Plataforma o mercado secundario.',
-      complianceTitle: 'Cumplimiento primero',
+        'Un Fideicomiso Financiero por propiedad: el resultado o las contingencias de un proyecto no se trasladan a los demás.',
+      complianceTitle: 'Marco CNV / PSAV',
       complianceDesc:
-        'KYC, disclosure legal de documentación del mundo real y registros on-chain auditables.'
+        'Sanova Global S.A.S. opera la plataforma tecnológica como originador/desarrollador y no custodia fondos ni valores. Emisión bajo autorización automática CNV (hasta 100 millones de UVAs por emisor); tokenización, custodia, KYC/AML y liquidación vía PSAV inscripto, bajo un Fiduciario Financiero registrado (RG 1069/25, 1081/25, 1150/26 y 1172/26).'
     },
     cta: {
       title: 'Realiza tu portfolio de activos reales',
       subtitle: 'Accede a real estate tokenizado con estándar institucional.',
-      button: 'Abrir marketplace'
+      button: 'Abrir marketplace',
+      disclaimer:
+        'La inversión implica riesgos propios de cada proyecto fiduciario. Cada emisión cuenta con su propio suplemento o prospecto informativo. La autorización automática de oferta pública no implica opinión de la CNV sobre la conveniencia o rentabilidad del activo.'
     },
     footer: {
       navAria: 'Pie de página',
-      tagline: 'RWA · Real estate tokenizado',
+      tagline:
+        'Sanova Global S.A.S. opera sanovacapital.com como infraestructura tecnológica de originación. La tokenización, custodia, KYC/AML y liquidación se realizan a través de un PSAV inscripto en el Registro de la CNV, bajo administración de un Fiduciario Financiero registrado.',
       disclaimer:
-        'Colocación privada de cuotapartes fiduciarias vinculadas a Compartimentos del Fideicomiso Sanova Global RWA. No constituye oferta pública de valores negociables ni emisión registrada ante la CNV (Ley 26.831, art. 2). Sanova Global SAS actúa como fiduciario y administrador tecnológico; los activos no integran su patrimonio social. Toda inversión implica riesgos. Consulte los Términos Legales y la Política de Privacidad.',
-      rights: '© 2026 Sanova Global SAS. Todos los derechos reservados.',
+        'Aviso legal: la inversión implica riesgos propios de cada Fideicomiso Financiero. Cada emisión dispone de su propio suplemento o prospecto informativo. La autorización automática de oferta pública ante la CNV (hasta 100 millones de UVAs por emisor) no implica opinión de la CNV sobre la conveniencia o rentabilidad del activo. Sanova Global S.A.S. no custodia fondos ni valores; la representación digital, custodia y liquidación se ejecutan vía PSAV registrado. Este sitio no constituye asesoramiento financiero ni recomendación de inversión. Consulte los Términos Legales y la Política de Privacidad.',
+      rights: '© 2026 Sanova Global S.A.S. Todos los derechos reservados.',
       about: 'Nosotros',
       faq: 'FAQ',
       contact: 'Contacto',
@@ -2268,9 +2275,9 @@ export const es = {
     backHome: 'Volver al inicio'
   },
   legal: {
-    bannerTitle: 'Colocación privada · No oferta pública CNV',
+    bannerTitle: 'Oferta pública CNV · Autorización automática',
     bannerText:
-      'Acceso restringido a inversores identificados (KYC/AML). Cuotapartes intranferibles salvo autorización fiduciaria y whitelist. No constituye oferta pública ni recomendación de inversión.',
+      'Emisiones bajo Oferta Pública con Autorización Automática de la CNV y tokenización vía PSAV. Cada proyecto es un Fideicomiso Financiero independiente. La autorización no implica opinión de la CNV sobre conveniencia o rentabilidad. No constituye recomendación de inversión.',
     termsLink: 'Términos Legales',
     privacyLink: 'Política de Privacidad',
     portalFooterTerms: 'Términos',
