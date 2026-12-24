@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronLeft, Loader2 } from 'lucide-react';
+import { CheckCircle2, ChevronLeft, Loader2 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from '../../../i18n/LocaleProvider';
 import type { CheckoutBestRoutes } from '../../../lib/payments/checkoutBestRouteService';
@@ -298,82 +298,94 @@ export function SimplifiedCheckout({
             {sc.backToMethods}
           </button>
 
-          {paymentDetected && phaseLabel ? (
-            <div className="rounded-xl border border-terminal-primary/30 bg-terminal-primary/10 px-4 py-3 text-sm text-terminal-text">
-              <div className="flex items-center gap-2">
-                {!isComplete ? <Loader2 className="h-4 w-4 animate-spin text-terminal-primary" /> : null}
-                <span>{phaseLabel}</span>
-              </div>
+          {mode === 'deposit' && isComplete ? (
+            <div className="flex flex-col items-center gap-2 rounded-xl border border-terminal-success/40 bg-terminal-success/10 px-4 py-6 text-center">
+              <CheckCircle2 size={28} className="text-terminal-success" />
+              <p className="text-sm font-bold text-terminal-success">
+                {sc.cryptoWalletDepositReceivedTitle}
+              </p>
+              <p className="text-xs text-terminal-muted">{sc.cryptoWalletDepositReceivedBody}</p>
             </div>
-          ) : null}
+          ) : (
+            <>
+              {paymentDetected && phaseLabel ? (
+                <div className="rounded-xl border border-terminal-primary/30 bg-terminal-primary/10 px-4 py-3 text-sm text-terminal-text">
+                  <div className="flex items-center gap-2">
+                    <Loader2 className="h-4 w-4 animate-spin text-terminal-primary" />
+                    <span>{phaseLabel}</span>
+                  </div>
+                </div>
+              ) : null}
 
-          {selectedMethod === 'fiat_wallet' ? (
-            <FiatWalletPanel
-              fiatWallet={routes.fiatWallet}
-              referenceId={activeReferenceId ?? referenceId}
-              country={routes.country}
-              mode={mode}
-              onFunded={() => handlePaymentSignal(activeReferenceId)}
-              amountUsd={amountUsd}
-              ensureReference={wrapEnsureReference}
-            />
-          ) : null}
+              {selectedMethod === 'fiat_wallet' ? (
+                <FiatWalletPanel
+                  fiatWallet={routes.fiatWallet}
+                  referenceId={activeReferenceId ?? referenceId}
+                  country={routes.country}
+                  mode={mode}
+                  onFunded={() => handlePaymentSignal(activeReferenceId)}
+                  amountUsd={amountUsd}
+                  ensureReference={wrapEnsureReference}
+                />
+              ) : null}
 
-          {selectedMethod === 'crypto_wallet' ? (
-            <CryptoWalletPanel
-              cryptoWallet={routes.cryptoWallet}
-              treasuryAddress={routes.treasuryAddress}
-              country={routes.country}
-              amountUsd={amountUsd}
-              mode={mode}
-              cartItems={cartItems}
-              onFunded={() => handlePaymentSignal(activeReferenceId)}
-              ensureReference={wrapEnsureReference}
-              onPayableChange={(info) => {
-                onPayableChangeRef.current?.({
-                  method: 'crypto_wallet',
-                  investmentUsd: info.investmentUsd,
-                  networkFeeUsd: info.networkFeeUsd,
-                  totalUsd: info.totalUsd
-                });
-              }}
-            />
-          ) : null}
+              {selectedMethod === 'crypto_wallet' ? (
+                <CryptoWalletPanel
+                  cryptoWallet={routes.cryptoWallet}
+                  treasuryAddress={routes.treasuryAddress}
+                  country={routes.country}
+                  amountUsd={amountUsd}
+                  mode={mode}
+                  cartItems={cartItems}
+                  onFunded={() => handlePaymentSignal(activeReferenceId)}
+                  ensureReference={wrapEnsureReference}
+                  onPayableChange={(info) => {
+                    onPayableChangeRef.current?.({
+                      method: 'crypto_wallet',
+                      investmentUsd: info.investmentUsd,
+                      networkFeeUsd: info.networkFeeUsd,
+                      totalUsd: info.totalUsd
+                    });
+                  }}
+                />
+              ) : null}
 
-          {selectedMethod === 'ripio' ? (
-            <RipioCheckoutPanel
-              amountUsd={amountUsd}
-              ripio={routes.ripio}
-              mode={mode}
-              ensureReference={wrapEnsureReference}
-              onFunded={() => handlePaymentSignal(activeReferenceId)}
-            />
-          ) : null}
+              {selectedMethod === 'ripio' ? (
+                <RipioCheckoutPanel
+                  amountUsd={amountUsd}
+                  ripio={routes.ripio}
+                  mode={mode}
+                  ensureReference={wrapEnsureReference}
+                  onFunded={() => handlePaymentSignal(activeReferenceId)}
+                />
+              ) : null}
 
-          {selectedMethod === 'card' ? (
-            <CardPaymentPanel
-              card={routes.card}
-              referenceId={activeReferenceId ?? referenceId}
-              country={routes.country}
-              mode={mode}
-              onFunded={() => handlePaymentSignal(activeReferenceId ?? referenceId)}
-              onError={onError}
-              amountUsd={amountUsd}
-            />
-          ) : null}
+              {selectedMethod === 'card' ? (
+                <CardPaymentPanel
+                  card={routes.card}
+                  referenceId={activeReferenceId ?? referenceId}
+                  country={routes.country}
+                  mode={mode}
+                  onFunded={() => handlePaymentSignal(activeReferenceId ?? referenceId)}
+                  onError={onError}
+                  amountUsd={amountUsd}
+                />
+              ) : null}
 
-          {selectedMethod === 'wire' ? (
-            <WireTransferPanel
-              wire={routes.wire}
-              amountUsd={amountUsd}
-              referenceId={activeReferenceId ?? referenceId}
-              country={routes.country}
-              investorName={investorName}
-              mode={mode}
-              ensureReference={wrapEnsureReference}
-              onPending={() => handlePaymentSignal(activeReferenceId ?? referenceId)}
-            />
-          ) : null}
+              {selectedMethod === 'wire' ? (
+                <WireTransferPanel
+                  wire={routes.wire}
+                  amountUsd={amountUsd}
+                  referenceId={activeReferenceId ?? referenceId}
+                  country={routes.country}
+                  investorName={investorName}
+                  mode={mode}
+                  ensureReference={wrapEnsureReference}
+                  onPending={() => handlePaymentSignal(activeReferenceId ?? referenceId)}
+                />
+              ) : null}
+            </>
+          )}
         </>
       )}
     </div>

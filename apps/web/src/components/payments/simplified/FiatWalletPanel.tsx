@@ -68,7 +68,18 @@ export function FiatWalletPanel({
   const ensureReferenceRef = useRef(ensureReference);
   ensureReferenceRef.current = ensureReference;
 
+  /** Fiat rail paid (MP/Pix). Not the final deposit success. */
   const [confirmed, setConfirmed] = useState(false);
+  /** USDC actually in the investor Privy wallet on Base. */
+  const [usdcReceived, setUsdcReceived] = useState(false);
+  const [depositRefId, setDepositRefId] = useState<string | null>(
+    referenceId?.trim() ? referenceId.trim() : null
+  );
+
+  useEffect(() => {
+    const next = referenceId?.trim() || null;
+    if (next) setDepositRefId(next);
+  }, [referenceId]);
 
   // ---- Argentina: dynamic Mercado Pago Orders-API QR (interoperable, amount pre-filled) ----
   const [qrOrder, setQrOrder] = useState<DynamicQrState | null>(null);
@@ -102,6 +113,7 @@ export function FiatWalletPanel({
           setQrError(sc.fiatWalletErrorPreparing);
           return;
         }
+        if (ref.referenceId) setDepositRefId(ref.referenceId);
         const res = await fetch('/api/payments/qr', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'X-Idempotency-Key': crypto.randomUUID() },
@@ -201,6 +213,7 @@ export function FiatWalletPanel({
           setPixError(sc.fiatWalletErrorPreparing);
           return;
         }
+        if (ref.referenceId) setDepositRefId(ref.referenceId);
         const res = await fetch('/api/payments/pix', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'X-Idempotency-Key': crypto.randomUUID() },
@@ -259,6 +272,50 @@ export function FiatWalletPanel({
     return () => window.clearInterval(interval);
   }, [pixPayment, confirmed]);
 
+  // Deposit: after fiat is paid, poll until USDC is on-chain — then same success as crypto.
+  useEffect(() => {
+    if (mode !== 'deposit' || !confirmed || usdcReceived) return;
+    const refId = depositRefId?.trim();
+    if (!refId) return;
+    let cancelled = false;
+    let attempts = 0;
+
+    const tick = async () => {
+      attempts += 1;
+      try {
+        const params = new URLSearchParams({
+          referenceId: refId,
+          mode: 'deposit',
+          sync: '1'
+        });
+        const res = await fetch(`/api/payments/checkout-settlement-status?${params}`, {
+          cache: 'no-store'
+        });
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as { phase?: string };
+        if (data.phase === 'confirmed' || data.phase === 'rwa_delivered') {
+          setUsdcReceived(true);
+          onFundedRef.current?.();
+        }
+      } catch {
+        /* keep polling */
+      }
+    };
+
+    void tick();
+    const id = window.setInterval(() => {
+      if (cancelled || attempts >= 60) {
+        window.clearInterval(id);
+        return;
+      }
+      void tick();
+    }, 4000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(id);
+    };
+  }, [mode, confirmed, usdcReceived, depositRefId]);
+
   const handleCopyPix = () => {
     if (!pixPayment?.qrCode) return;
     void navigator.clipboard.writeText(pixPayment.qrCode);
@@ -274,23 +331,30 @@ export function FiatWalletPanel({
     );
   }
 
-  const confirmedBanner = (
+  const depositSuccessBanner = (
     <div className="flex flex-col items-center gap-2 rounded-xl border border-terminal-success/40 bg-terminal-success/10 px-4 py-6 text-center">
-      {mode === 'deposit' ? (
-        <Loader2 size={28} className="animate-spin text-terminal-primary" />
-      ) : (
-        <CheckCircle2 size={28} className="text-terminal-success" />
-      )}
-      <p
-        className={`text-sm font-bold ${mode === 'deposit' ? 'text-terminal-primary' : 'text-terminal-success'}`}
-      >
-        {mode === 'deposit' ? sc.fiatWalletDepositFiatPaidTitle : sc.fiatWalletPaymentReceivedTitle}
-      </p>
-      <p className="text-xs text-terminal-muted">
-        {mode === 'deposit' ? sc.fiatWalletDepositAwaitingUsdcBody : sc.fiatWalletPaymentReceivedBody}
-      </p>
+      <CheckCircle2 size={28} className="text-terminal-success" />
+      <p className="text-sm font-bold text-terminal-success">{sc.cryptoWalletDepositReceivedTitle}</p>
+      <p className="text-xs text-terminal-muted">{sc.cryptoWalletDepositReceivedBody}</p>
     </div>
   );
+
+  const confirmedBanner =
+    mode === 'deposit' && usdcReceived ? (
+      depositSuccessBanner
+    ) : mode === 'deposit' ? (
+      <div className="flex flex-col items-center gap-2 rounded-xl border border-terminal-primary/30 bg-terminal-primary/10 px-4 py-6 text-center">
+        <Loader2 size={28} className="animate-spin text-terminal-primary" />
+        <p className="text-sm font-bold text-terminal-primary">{sc.fiatWalletDepositFiatPaidTitle}</p>
+        <p className="text-xs text-terminal-muted">{sc.fiatWalletDepositAwaitingUsdcBody}</p>
+      </div>
+    ) : (
+      <div className="flex flex-col items-center gap-2 rounded-xl border border-terminal-success/40 bg-terminal-success/10 px-4 py-6 text-center">
+        <CheckCircle2 size={28} className="text-terminal-success" />
+        <p className="text-sm font-bold text-terminal-success">{sc.fiatWalletPaymentReceivedTitle}</p>
+        <p className="text-xs text-terminal-muted">{sc.fiatWalletPaymentReceivedBody}</p>
+      </div>
+    );
 
   // -------------------------------------------------------------------------
   // Argentina: single dynamic Mercado Pago QR (MODO, Mercado Pago, and other

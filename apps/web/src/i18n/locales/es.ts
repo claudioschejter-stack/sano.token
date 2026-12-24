@@ -3060,7 +3060,7 @@ export const es = {
     cryptoWalletSuccessViewPortfolio: 'Ver mi portfolio',
     cryptoWalletDepositReceivedTitle: '¡Depósito recibido!',
     cryptoWalletDepositReceivedBody:
-      'Llegó USDC nuevo a tu cuenta Sanova (Base) desde una billetera externa. El saldo ya está disponible.',
+      'Los USDC ya están en tu cuenta Sanova (Base). El saldo está disponible para invertir o retirar.',
     cryptoWalletWaitingPayment: 'Esperando tu pago · se confirma solo, sin pegar el hash',
     cryptoWalletWaitingDeposit: 'Esperando USDC en tu wallet Sanova…',
     cryptoWalletAutoSettleWaiting: 'Depósito detectado o en camino · vamos a pagar solos cuando llegue el saldo',
