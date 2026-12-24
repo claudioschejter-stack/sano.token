@@ -114,14 +114,14 @@ async function ensureStore(userId: string): Promise<{ storeId: string; externalS
         name: 'Sanova Wallet QR',
         external_id: externalStoreId,
         location: {
-          // Mercado Pago validates state_name against a fixed list
-          // ("Neuquen" without accent is rejected). Use Capital Federal.
-          street_name: 'Avenida Cordoba',
-          street_number: '100',
-          city_name: 'Capital Federal',
+          // MP validates state_name + city_name against fixed lists.
+          // For Capital Federal, city_name must be a barrio (e.g. Palermo).
+          street_name: 'Avenida Santa Fe',
+          street_number: '3200',
+          city_name: 'Palermo',
           state_name: 'Capital Federal',
-          latitude: -34.5997,
-          longitude: -58.3816,
+          latitude: -34.5875,
+          longitude: -58.4108,
           reference: 'Sanova Capital'
         }
       })
