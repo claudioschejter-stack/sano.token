@@ -1923,7 +1923,7 @@ export const en = {
       step3Desc: "Rental income reaches your wallet in USDC.Monitoring on the investor portal.",
       step4Title: "Participate in the Secondary Market.",
       step4Desc:
-        "Secondary transfers only among enabled investors, with fiduciary approval and whitelist. Not an open public market."
+        "Secondary transfers only among enabled investors, with KYC, fiduciary approval and whitelist."
     },
     youtube: {
       title: "Sanova on YouTube",

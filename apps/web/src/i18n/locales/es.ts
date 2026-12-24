@@ -1946,7 +1946,7 @@ export const es = {
       step3Desc: 'Los ingresos por alquiler llegan a tu wallet en USDC. Seguimiento en el portal inversor.',
       step4Title: 'Participa en el Mercado Secundario.',
       step4Desc:
-        'Transferencias secundarias solo entre inversores habilitados, con aprobación fiduciaria y whitelist. No es un mercado público abierto.'
+        'Transferencias secundarias solo entre inversores habilitados, con KYC, aprobación fiduciaria y whitelist.'
     },
     youtube: {
       title: 'Sanova en YouTube',
