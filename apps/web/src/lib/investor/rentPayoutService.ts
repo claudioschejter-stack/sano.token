@@ -133,28 +133,40 @@ export async function sendUsdcRentToInvestorWallet(input: {
   // Bare private key fallback removed — treasury signing requires a Privy server wallet.
   // Earn vault is not required to send USDC; app id + secret + treasury wallet id are.
   const treasuryWalletId = privyTreasuryWalletId();
-  const usesPrivyTreasury = Boolean(
-    privyAppId() &&
-      process.env.PRIVY_APP_SECRET?.trim() &&
-      treasuryWalletId &&
-      treasuryAddress &&
-      isAddress(treasuryAddress)
-  );
+  const appId = privyAppId() || process.env.NEXT_PUBLIC_PRIVY_APP_ID?.trim() || '';
+  if (!treasuryWalletId) {
+    return { status: 'SKIPPED', reason: 'PRIVY_TREASURY_WALLET_ID_NOT_CONFIGURED' };
+  }
+  if (!appId || !process.env.PRIVY_APP_SECRET?.trim()) {
+    return { status: 'SKIPPED', reason: 'PRIVY_APP_CREDENTIALS_NOT_CONFIGURED' };
+  }
 
-  if (!usesPrivyTreasury) {
-    return {
-      status: 'SKIPPED',
-      reason: !treasuryWalletId
-        ? 'PRIVY_TREASURY_WALLET_ID_NOT_CONFIGURED'
-        : 'PRIVY_TREASURY_NOT_CONFIGURED'
-    };
+  let resolvedTreasury = treasuryAddress && isAddress(treasuryAddress) ? getAddress(treasuryAddress) : null;
+  if (!resolvedTreasury) {
+    try {
+      const { privyApiBase, privyHeaders } = await import('../privy/privyHttp');
+      const response = await fetch(`${privyApiBase()}/v1/wallets/${treasuryWalletId}`, {
+        headers: privyHeaders()
+      });
+      if (response.ok) {
+        const body = (await response.json()) as { address?: string };
+        if (body.address && isAddress(body.address)) {
+          resolvedTreasury = getAddress(body.address);
+        }
+      }
+    } catch (error) {
+      console.error('[sendUsdcRentToInvestorWallet] resolve treasury address', error);
+    }
+  }
+  if (!resolvedTreasury) {
+    return { status: 'SKIPPED', reason: 'BASE_STABLECOIN_TREASURY_ADDRESS_NOT_CONFIGURED' };
   }
 
   const provider = new JsonRpcProvider(await resolveRpcUrl(chainId));
   try {
     const wallet = new PrivyServerWalletSigner(
       treasuryWalletId,
-      getAddress(treasuryAddress!),
+      resolvedTreasury,
       provider,
       chainId
     );
