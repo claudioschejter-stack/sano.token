@@ -1977,7 +1977,7 @@ export const es = {
         'Un Fideicomiso Financiero por propiedad: el resultado o las contingencias de un proyecto no se trasladan a los demás.',
       complianceTitle: 'Marco CNV / PSAV',
       complianceDesc:
-        'Sanova Global S.A.S. opera la plataforma tecnológica como originador/desarrollador y no custodia fondos ni valores. Emisión bajo autorización automática CNV (hasta 100 millones de UVAs por emisor); tokenización, custodia, KYC/AML y liquidación vía PSAV inscripto, bajo un Fiduciario Financiero registrado (RG 1069/25, 1081/25, 1150/26 y 1172/26).'
+        'Sanova Global S.A.S. opera la plataforma tecnológica como originador/desarrollador y no custodia fondos ni valores. Emisión bajo autorización automática CNV; tokenización, custodia, KYC/AML y liquidación vía PSAV y Fiduciario Financiero inscriptos y registrados en la CNV.'
     },
     cta: {
       title: 'Realiza tu portfolio de activos reales',

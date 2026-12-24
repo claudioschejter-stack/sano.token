@@ -1955,7 +1955,7 @@ export const en = {
         "One Financial Trust per property: results or contingencies of one project do not transfer to the others.",
       complianceTitle: "CNV / PSAV framework",
       complianceDesc:
-        "Sanova Global S.A.S. operates the technology platform as originator/developer and does not custody funds or securities. Issuance under CNV automatic authorization (up to 100 million UVAs per issuer); tokenization, custody, KYC/AML and settlement via a registered PSAV under a registered Financial Trustee (RG 1069/25, 1081/25, 1150/26 and 1172/26)."
+        "Sanova Global S.A.S. operates the technology platform as originator/developer and does not custody funds or securities. Issuance under CNV automatic authorization; tokenization, custody, KYC/AML and settlement via a PSAV and Financial Trustee registered with the CNV."
     },
     cta: {
       title: "Start your real asset portfolio",
