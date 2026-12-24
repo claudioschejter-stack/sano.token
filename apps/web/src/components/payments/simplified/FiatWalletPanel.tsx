@@ -76,12 +76,15 @@ export function FiatWalletPanel({
   const [qrError, setQrError] = useState<string | null>(null);
   const [qrRetryKey, setQrRetryKey] = useState(0);
 
+  // Round ARS so quote-timer refreshes (± cents) do not tear down a live QR.
+  const qrAmountArs = Math.round(fiatWallet.totalLocal * 100) / 100;
+
   useEffect(() => {
     if (!isAR || !ensureReferenceRef.current) return;
     let cancelled = false;
     setQrLoading(true);
     setQrError(null);
-    setQrOrder(null);
+    // Keep the previous QR visible while we refresh / reuse the deposit order.
 
     void (async () => {
       const ensure = ensureReferenceRef.current;
@@ -103,11 +106,11 @@ export function FiatWalletPanel({
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'X-Idempotency-Key': crypto.randomUUID() },
           body: JSON.stringify({
-            amount: fiatWallet.totalLocal,
+            amount: qrAmountArs,
             description: 'Fondeo Sanova',
             external_reference: ref.referenceId,
             mode: 'dynamic',
-            items: [{ title: 'Fondeo Sanova', unit_price: fiatWallet.totalLocal, quantity: 1 }]
+            items: [{ title: 'Fondeo Sanova', unit_price: qrAmountArs, quantity: 1 }]
           })
         });
         const data = (await res.json()) as {
@@ -128,6 +131,7 @@ export function FiatWalletPanel({
           return;
         }
         setQrOrder({ orderId: data.order.orderId, qrData: data.order.qrData, status: data.order.status });
+        setQrError(null);
       } catch {
         if (!cancelled) setQrError('QR_CREATE_FAILED');
       } finally {
@@ -138,11 +142,9 @@ export function FiatWalletPanel({
     return () => {
       cancelled = true;
     };
-    // Re-create when the ARS total changes or the investor retries. Keep
-    // ensureReference via ref so cache updates do not cancel mid-flight and
-    // leave the spinner stuck on "Generando tu QR…".
+    // Re-create when the rounded ARS total changes or the investor retries.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isAR, fiatWallet.totalLocal, qrRetryKey]);
+  }, [isAR, qrAmountArs, qrRetryKey]);
 
   useEffect(() => {
     if (!qrOrder || confirmed) return;

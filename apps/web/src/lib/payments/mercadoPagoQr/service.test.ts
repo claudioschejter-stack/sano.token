@@ -71,6 +71,7 @@ describe('mercadoPagoQr service', () => {
 
   it('creates order and persists reconciliation ids', async () => {
     vi.mocked(repository.findMercadoPagoQrOrderByIdempotencyKey).mockResolvedValue(null);
+    vi.mocked(repository.findMercadoPagoQrOrderByExternalReference).mockResolvedValue(null);
     vi.mocked(client.createMercadoPagoQrOrderApi).mockResolvedValue({
       id: 'ORD01TEST',
       status: 'created',
@@ -103,6 +104,28 @@ describe('mercadoPagoQr service', () => {
     const view = await createMercadoPagoQrOrderForUser({
       userId: 'user-1',
       idempotencyKey: '11111111-1111-4111-8111-111111111111',
+      payload: {
+        amount: 1500,
+        description: 'Consulta',
+        external_reference: 'ref-1',
+        items: [{ title: 'Consulta', unit_price: 1500, quantity: 1 }]
+      }
+    });
+
+    expect(view.orderId).toBe('local-1');
+    expect(client.createMercadoPagoQrOrderApi).not.toHaveBeenCalled();
+  });
+
+  it('reuses an open QR for the same deposit external_reference', async () => {
+    vi.mocked(repository.findMercadoPagoQrOrderByIdempotencyKey).mockResolvedValue(null);
+    vi.mocked(repository.findMercadoPagoQrOrderByExternalReference).mockResolvedValue({
+      ...baseRecord,
+      expiresAt: new Date(Date.now() + 10 * 60_000)
+    });
+
+    const view = await createMercadoPagoQrOrderForUser({
+      userId: 'user-1',
+      idempotencyKey: '33333333-3333-4333-8333-333333333333',
       payload: {
         amount: 1500,
         description: 'Consulta',

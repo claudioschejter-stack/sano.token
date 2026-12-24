@@ -14,6 +14,7 @@ import {
 } from './config';
 import { ensureMercadoPagoQrExternalPosId } from './ensurePos';
 import {
+  findMercadoPagoQrOrderByExternalReference,
   findMercadoPagoQrOrderByIdempotencyKey,
   findMercadoPagoQrOrderForUser,
   updateMercadoPagoQrOrderFromApi,
@@ -84,9 +85,25 @@ export async function createMercadoPagoQrOrderForUser(input: {
   assertMercadoPagoQrConfigured();
   validateCreateInput(input.payload);
 
-  const existing = await findMercadoPagoQrOrderByIdempotencyKey(input.idempotencyKey);
-  if (existing) {
-    return toMercadoPagoQrOrderView(existing);
+  const existingByKey = await findMercadoPagoQrOrderByIdempotencyKey(input.idempotencyKey);
+  if (existingByKey) {
+    return toMercadoPagoQrOrderView(existingByKey);
+  }
+
+  const existingByRef = await findMercadoPagoQrOrderByExternalReference({
+    userId: input.userId,
+    externalReference: input.payload.external_reference
+  });
+  if (existingByRef) {
+    const amountMatches =
+      Math.abs(Number(existingByRef.amountArs) - input.payload.amount) < 0.05;
+    const notExpired = !existingByRef.expiresAt || existingByRef.expiresAt.getTime() > Date.now();
+    const reusableStatus = !['canceled', 'cancelled', 'expired', 'rejected', 'processed', 'paid'].includes(
+      existingByRef.status
+    );
+    if (amountMatches && notExpired && reusableStatus && existingByRef.qrData) {
+      return toMercadoPagoQrOrderView(existingByRef);
+    }
   }
 
   const externalPosId = await ensureMercadoPagoQrExternalPosId();

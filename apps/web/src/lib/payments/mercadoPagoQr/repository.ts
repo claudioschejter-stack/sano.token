@@ -31,6 +31,20 @@ export async function findMercadoPagoQrOrderByIdempotencyKey(idempotencyKey: str
   return prisma.mercadoPagoQrOrder.findUnique({ where: { idempotencyKey } });
 }
 
+export async function findMercadoPagoQrOrderByExternalReference(input: {
+  userId: string;
+  externalReference: string;
+}) {
+  return prisma.mercadoPagoQrOrder.findUnique({
+    where: {
+      userId_externalReference: {
+        userId: input.userId,
+        externalReference: input.externalReference
+      }
+    }
+  });
+}
+
 export async function findMercadoPagoQrOrderForUser(input: {
   userId: string;
   orderId: string;
@@ -61,32 +75,36 @@ export async function upsertMercadoPagoQrOrderFromApi(input: {
   const expiresAt = parseExpiration(input.apiOrder.expiration_time, createdAt);
   const amountArs = Number(input.apiOrder.total_amount ?? 0);
   const qrData = input.apiOrder.type_response?.qr_data ?? null;
+  const shared = {
+    mpOrderId,
+    mpPaymentId: extractMpPaymentId(input.apiOrder),
+    amountArs,
+    description: input.apiOrder.description ?? null,
+    qrMode: input.qrMode,
+    status: input.apiOrder.status ?? 'created',
+    statusDetail: input.apiOrder.status_detail ?? null,
+    qrData,
+    expiresAt,
+    idempotencyKey: input.idempotencyKey,
+    metadata: input.apiOrder as object
+  };
 
+  // Deposits retry with a new X-Idempotency-Key but the same platform deposit id
+  // as external_reference. Upsert on (userId, externalReference) so retries
+  // replace the prior row instead of hitting @@unique([userId, externalReference]).
   return prisma.mercadoPagoQrOrder.upsert({
-    where: { idempotencyKey: input.idempotencyKey },
+    where: {
+      userId_externalReference: {
+        userId: input.userId,
+        externalReference: input.externalReference
+      }
+    },
     create: {
       userId: input.userId,
-      mpOrderId,
-      mpPaymentId: extractMpPaymentId(input.apiOrder),
       externalReference: input.externalReference,
-      amountArs,
-      description: input.apiOrder.description ?? null,
-      qrMode: input.qrMode,
-      status: input.apiOrder.status ?? 'created',
-      statusDetail: input.apiOrder.status_detail ?? null,
-      qrData,
-      expiresAt,
-      idempotencyKey: input.idempotencyKey,
-      metadata: input.apiOrder as object
+      ...shared
     },
-    update: {
-      mpPaymentId: extractMpPaymentId(input.apiOrder),
-      status: input.apiOrder.status ?? 'created',
-      statusDetail: input.apiOrder.status_detail ?? null,
-      qrData,
-      expiresAt,
-      metadata: input.apiOrder as object
-    }
+    update: shared
   });
 }
 
