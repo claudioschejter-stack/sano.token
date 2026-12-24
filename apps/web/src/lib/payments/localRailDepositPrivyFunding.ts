@@ -2,6 +2,9 @@ import { prisma, Prisma } from '@sanova/database';
 import { JsonRpcProvider, getAddress, isAddress } from 'ethers';
 import { transferTreasuryUsdc } from '../blockchain/treasuryUsdcTransfer';
 
+/** Stale claim TTL — if a worker dies mid-transfer, another may retry after this. */
+const FUNDING_CLAIM_TTL_MS = 10 * 60 * 1000;
+
 /**
  * MP/Pix/MODO deposits credit the platform ledger when fiat is collected, but the
  * wallet UI "Saldo disponible" is the investor's Privy USDC on Base. Deliver the
@@ -13,46 +16,12 @@ export async function deliverLocalRailDepositUsdcToPrivy(depositId: string): Pro
   skipped?: string;
   txHash?: string;
 }> {
-  const deposit = await prisma.platformDeposit.findUnique({ where: { id: depositId } });
-  if (!deposit) {
-    return { ok: false, skipped: 'deposit_not_found' };
-  }
-  if (deposit.status !== 'CONFIRMED') {
-    return { ok: false, skipped: 'deposit_not_confirmed' };
+  const claimed = await claimLocalRailPrivyFunding(depositId);
+  if (!claimed.ok) {
+    return { ok: claimed.alreadyFunded === true, skipped: claimed.skipped, txHash: claimed.txHash };
   }
 
-  const meta = (deposit.metadata as Record<string, unknown>) ?? {};
-  if (typeof meta.privyFundedTxHash === 'string' && meta.privyFundedTxHash.startsWith('0x')) {
-    return { ok: true, skipped: 'already_funded', txHash: meta.privyFundedTxHash };
-  }
-  if (deposit.txHash?.startsWith('0x') && meta.privyWalletFunded === true) {
-    return { ok: true, skipped: 'already_funded', txHash: deposit.txHash };
-  }
-
-  const providerName = (deposit.provider ?? '').toLowerCase();
-  const isLocalCollector =
-    providerName.includes('mercado_pago') ||
-    providerName.includes('mercadopago') ||
-    providerName === 'modo' ||
-    deposit.method === 'LOCAL_RAIL' ||
-    deposit.method === 'MERCADO_PAGO';
-  if (!isLocalCollector) {
-    return { ok: false, skipped: 'not_local_rail_deposit' };
-  }
-
-  const user = await prisma.user.findUnique({
-    where: { id: deposit.userId },
-    select: { walletAddress: true, investorId: true }
-  });
-  const walletAddress = user?.walletAddress?.trim() ?? null;
-  if (!walletAddress || !isAddress(walletAddress)) {
-    return { ok: false, skipped: 'investor_wallet_missing' };
-  }
-
-  const amountUsd = Number(deposit.amountUsd);
-  if (!(amountUsd > 0)) {
-    return { ok: false, skipped: 'invalid_amount' };
-  }
+  const { deposit, meta, walletAddress, amountUsd, claimId } = claimed;
 
   const rpcUrl =
     process.env.BASE_RPC_URL?.trim() ||
@@ -63,19 +32,24 @@ export async function deliverLocalRailDepositUsdcToPrivy(depositId: string): Pro
   try {
     transfer = await transferTreasuryUsdc({
       provider,
-      to: getAddress(walletAddress),
+      to: walletAddress,
       amountUsdc: amountUsd
     });
+  } catch (error) {
+    await releaseLocalRailPrivyFundingClaim(deposit.id, meta, claimId);
+    throw error;
   } finally {
     provider.destroy();
   }
 
   if (!transfer.ok) {
+    await releaseLocalRailPrivyFundingClaim(deposit.id, meta, claimId);
     return { ok: false, skipped: transfer.code + (transfer.detail ? `:${transfer.detail}` : '') };
   }
 
   const txHash = transfer.txHash;
   if (!txHash) {
+    await releaseLocalRailPrivyFundingClaim(deposit.id, meta, claimId);
     return { ok: false, skipped: 'transfer_missing_tx_hash' };
   }
 
@@ -88,8 +62,11 @@ export async function deliverLocalRailDepositUsdcToPrivy(depositId: string): Pro
         privyWalletFunded: true,
         privyFundedTxHash: txHash,
         privyFundedAt: new Date().toISOString(),
-        privyFundedAddress: getAddress(walletAddress),
-        privyFundedFrom: transfer.from
+        privyFundedAddress: walletAddress,
+        privyFundedFrom: transfer.from,
+        privyFundingClaimId: claimId,
+        privyFundingClaimedAt: meta.privyFundingClaimedAt,
+        awaitingTreasuryUsdc: false
       } as Prisma.InputJsonObject
     }
   });
@@ -98,13 +75,165 @@ export async function deliverLocalRailDepositUsdcToPrivy(depositId: string): Pro
   // that the same amount sits in the investor Privy wallet on Base.
   await moveLedgerClaimToPrivyWallet({
     userId: deposit.userId,
-    investorId: deposit.investorId ?? user?.investorId ?? null,
+    investorId: deposit.investorId ?? null,
     amountUsd,
     depositId: deposit.id,
     txHash
   });
 
   return { ok: true, txHash };
+}
+
+type FundingClaimResult =
+  | {
+      ok: true;
+      deposit: {
+        id: string;
+        userId: string;
+        investorId: string | null;
+      };
+      meta: Record<string, unknown>;
+      walletAddress: string;
+      amountUsd: number;
+      claimId: string;
+    }
+  | { ok: false; skipped: string; alreadyFunded?: boolean; txHash?: string };
+
+/**
+ * Atomically claim the right to send treasury USDC for this deposit.
+ * Prevents webhook + poll + cron from each broadcasting a transfer.
+ */
+async function claimLocalRailPrivyFunding(depositId: string): Promise<FundingClaimResult> {
+  return prisma.$transaction(async (tx) => {
+    const rows = await tx.$queryRaw<
+      Array<{
+        id: string;
+        userId: string;
+        investorId: string | null;
+        status: string;
+        amountUsd: Prisma.Decimal;
+        provider: string | null;
+        method: string | null;
+        txHash: string | null;
+        metadata: unknown;
+      }>
+    >`SELECT id, "userId", "investorId", status::text AS status, "amountUsd", provider, method, "txHash", metadata
+      FROM "PlatformDeposit"
+      WHERE id = ${depositId}
+      FOR UPDATE`;
+
+    const deposit = rows[0];
+    if (!deposit) {
+      return { ok: false, skipped: 'deposit_not_found' };
+    }
+    if (deposit.status !== 'CONFIRMED') {
+      return { ok: false, skipped: 'deposit_not_confirmed' };
+    }
+
+    const meta = (deposit.metadata as Record<string, unknown>) ?? {};
+    if (typeof meta.privyFundedTxHash === 'string' && meta.privyFundedTxHash.startsWith('0x')) {
+      return {
+        ok: false,
+        skipped: 'already_funded',
+        alreadyFunded: true,
+        txHash: meta.privyFundedTxHash
+      };
+    }
+    if (deposit.txHash?.startsWith('0x') && meta.privyWalletFunded === true) {
+      return { ok: false, skipped: 'already_funded', alreadyFunded: true, txHash: deposit.txHash };
+    }
+
+    const claimedAt =
+      typeof meta.privyFundingClaimedAt === 'string' ? Date.parse(meta.privyFundingClaimedAt) : NaN;
+    const claimFresh =
+      Number.isFinite(claimedAt) && Date.now() - claimedAt < FUNDING_CLAIM_TTL_MS;
+    if (claimFresh) {
+      return { ok: false, skipped: 'funding_in_progress' };
+    }
+
+    const providerName = (deposit.provider ?? '').toLowerCase();
+    const isLocalCollector =
+      providerName.includes('mercado_pago') ||
+      providerName.includes('mercadopago') ||
+      providerName === 'modo' ||
+      deposit.method === 'LOCAL_RAIL' ||
+      deposit.method === 'MERCADO_PAGO';
+    if (!isLocalCollector) {
+      return { ok: false, skipped: 'not_local_rail_deposit' };
+    }
+
+    const user = await tx.user.findUnique({
+      where: { id: deposit.userId },
+      select: { walletAddress: true, investorId: true }
+    });
+    const walletAddress = user?.walletAddress?.trim() ?? null;
+    if (!walletAddress || !isAddress(walletAddress)) {
+      return { ok: false, skipped: 'investor_wallet_missing' };
+    }
+
+    const amountUsd = Number(deposit.amountUsd);
+    if (!(amountUsd > 0)) {
+      return { ok: false, skipped: 'invalid_amount' };
+    }
+
+    const claimId = `claim:${deposit.id}:${Date.now()}`;
+    const claimedAtIso = new Date().toISOString();
+    const nextMeta = {
+      ...meta,
+      privyFundingClaimedAt: claimedAtIso,
+      privyFundingClaimId: claimId
+    };
+
+    await tx.platformDeposit.update({
+      where: { id: deposit.id },
+      data: { metadata: nextMeta as Prisma.InputJsonObject }
+    });
+
+    return {
+      ok: true,
+      deposit: {
+        id: deposit.id,
+        userId: deposit.userId,
+        investorId: deposit.investorId ?? user?.investorId ?? null
+      },
+      meta: nextMeta,
+      walletAddress: getAddress(walletAddress),
+      amountUsd,
+      claimId
+    };
+  });
+}
+
+async function releaseLocalRailPrivyFundingClaim(
+  depositId: string,
+  meta: Record<string, unknown>,
+  claimId: string
+) {
+  const current = await prisma.platformDeposit.findUnique({
+    where: { id: depositId },
+    select: { metadata: true }
+  });
+  const currentMeta = (current?.metadata as Record<string, unknown>) ?? {};
+  if (currentMeta.privyFundingClaimId !== claimId) {
+    return;
+  }
+  if (currentMeta.privyWalletFunded === true) {
+    return;
+  }
+
+  const { privyFundingClaimedAt: _a, privyFundingClaimId: _b, ...rest } = {
+    ...meta,
+    ...currentMeta
+  };
+  await prisma.platformDeposit.update({
+    where: { id: depositId },
+    data: {
+      metadata: {
+        ...rest,
+        privyFundingClaimReleasedAt: new Date().toISOString()
+      } as Prisma.InputJsonObject
+    }
+  });
 }
 
 async function moveLedgerClaimToPrivyWallet(input: {
@@ -114,7 +243,7 @@ async function moveLedgerClaimToPrivyWallet(input: {
   depositId: string;
   txHash: string;
 }) {
-  const idempotencyKey = `privy-fund-debit:${input.depositId}:${input.txHash}`;
+  const idempotencyKey = `privy-fund-debit:${input.depositId}`;
 
   await prisma.$transaction(async (tx) => {
     const existing = await tx.platformWalletLedgerEntry.findUnique({

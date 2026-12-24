@@ -6,6 +6,11 @@ vi.mock('../blockchain/treasuryUsdcTransfer', () => ({
   transferTreasuryUsdc: (...args: unknown[]) => transferTreasuryUsdc(...args)
 }));
 
+const queryRaw = vi.fn();
+const findUniqueUser = vi.fn();
+const updateDeposit = vi.fn();
+const transaction = vi.fn();
+
 vi.mock('@sanova/database', () => ({
   Prisma: {
     Decimal: class Decimal {
@@ -33,11 +38,11 @@ vi.mock('@sanova/database', () => ({
   prisma: {
     platformDeposit: {
       findUnique: vi.fn(),
-      update: vi.fn(),
+      update: (...args: unknown[]) => updateDeposit(...args),
       findMany: vi.fn()
     },
     user: {
-      findUnique: vi.fn()
+      findUnique: (...args: unknown[]) => findUniqueUser(...args)
     },
     platformWalletAccount: {
       findUnique: vi.fn()
@@ -46,27 +51,28 @@ vi.mock('@sanova/database', () => ({
       findUnique: vi.fn(),
       create: vi.fn()
     },
-    $transaction: vi.fn(async (fn: (tx: unknown) => Promise<unknown>) => {
-      const tx = {
-        platformWalletAccount: {
-          findUnique: vi.fn().mockResolvedValue({
-            id: 'acc-1',
-            balance: { minus: () => ({ lessThan: () => false, value: 10 }), value: 10 }
-          }),
-          update: vi.fn()
-        },
-        platformWalletLedgerEntry: {
-          findUnique: vi.fn().mockResolvedValue(null),
-          create: vi.fn()
-        }
-      };
-      return fn(tx);
-    })
+    $queryRaw: (...args: unknown[]) => queryRaw(...args),
+    $transaction: (...args: unknown[]) => transaction(...args)
   }
 }));
 
 import { prisma } from '@sanova/database';
 import { deliverLocalRailDepositUsdcToPrivy } from './localRailDepositPrivyFunding';
+
+function mockSuccessfulClaim(deposit: Record<string, unknown>) {
+  transaction.mockImplementation(async (fn: (tx: unknown) => Promise<unknown>) => {
+    const tx = {
+      $queryRaw: async () => [deposit],
+      user: {
+        findUnique: findUniqueUser
+      },
+      platformDeposit: {
+        update: updateDeposit
+      }
+    };
+    return fn(tx);
+  });
+}
 
 describe('deliverLocalRailDepositUsdcToPrivy', () => {
   afterEach(() => {
@@ -74,19 +80,51 @@ describe('deliverLocalRailDepositUsdcToPrivy', () => {
   });
 
   it('skips when deposit is not confirmed', async () => {
-    vi.mocked(prisma.platformDeposit.findUnique).mockResolvedValue({
+    mockSuccessfulClaim({
       id: 'dep-1',
+      userId: 'user-1',
+      investorId: 'inv-1',
       status: 'PENDING',
+      amountUsd: 10,
+      provider: 'mercado_pago_qr',
+      method: 'LOCAL_RAIL',
+      txHash: null,
       metadata: {}
-    } as never);
+    });
 
     const result = await deliverLocalRailDepositUsdcToPrivy('dep-1');
     expect(result).toEqual({ ok: false, skipped: 'deposit_not_confirmed' });
     expect(transferTreasuryUsdc).not.toHaveBeenCalled();
   });
 
+  it('skips when another worker already claimed funding', async () => {
+    mockSuccessfulClaim({
+      id: 'dep-1',
+      userId: 'user-1',
+      investorId: 'inv-1',
+      status: 'CONFIRMED',
+      amountUsd: 1,
+      provider: 'mercado_pago_qr',
+      method: 'LOCAL_RAIL',
+      txHash: null,
+      metadata: {
+        privyFundingClaimedAt: new Date().toISOString(),
+        privyFundingClaimId: 'claim:other'
+      }
+    });
+
+    const result = await deliverLocalRailDepositUsdcToPrivy('dep-1');
+    expect(result).toEqual({ ok: false, skipped: 'funding_in_progress' });
+    expect(transferTreasuryUsdc).not.toHaveBeenCalled();
+  });
+
   it('sends USDC from the treasury Safe to the investor Privy wallet', async () => {
-    vi.mocked(prisma.platformDeposit.findUnique).mockResolvedValue({
+    findUniqueUser.mockResolvedValue({
+      walletAddress: '0x840aed84455c3a30ef23a34a4d961bc3e1d06b41',
+      investorId: 'inv-1'
+    });
+    updateDeposit.mockResolvedValue({});
+    mockSuccessfulClaim({
       id: 'dep-1',
       userId: 'user-1',
       investorId: 'inv-1',
@@ -96,11 +134,31 @@ describe('deliverLocalRailDepositUsdcToPrivy', () => {
       method: 'LOCAL_RAIL',
       txHash: null,
       metadata: {}
-    } as never);
-    vi.mocked(prisma.user.findUnique).mockResolvedValue({
-      walletAddress: '0x840aed84455c3a30ef23a34a4d961bc3e1d06b41',
-      investorId: 'inv-1'
-    } as never);
+    });
+    // Second $transaction is the ledger debit — no-op.
+    transaction
+      .mockImplementationOnce(async (fn: (tx: unknown) => Promise<unknown>) => {
+        const tx = {
+          $queryRaw: async () => [
+            {
+              id: 'dep-1',
+              userId: 'user-1',
+              investorId: 'inv-1',
+              status: 'CONFIRMED',
+              amountUsd: 10,
+              provider: 'mercado_pago_qr',
+              method: 'LOCAL_RAIL',
+              txHash: null,
+              metadata: {}
+            }
+          ],
+          user: { findUnique: findUniqueUser },
+          platformDeposit: { update: updateDeposit }
+        };
+        return fn(tx);
+      })
+      .mockResolvedValueOnce(undefined);
+
     transferTreasuryUsdc.mockResolvedValue({
       ok: true,
       from: '0xa993743CFB85E8d6481Ef60bb3D397F49604A592',
@@ -109,8 +167,6 @@ describe('deliverLocalRailDepositUsdcToPrivy', () => {
       remainingUsdc: '1180.0',
       txHash: '0xabc123'
     });
-    vi.mocked(prisma.platformDeposit.update).mockResolvedValue({} as never);
-    vi.mocked(prisma.$transaction).mockResolvedValue(undefined as never);
 
     const result = await deliverLocalRailDepositUsdcToPrivy('dep-1');
 
@@ -121,24 +177,37 @@ describe('deliverLocalRailDepositUsdcToPrivy', () => {
       })
     );
     expect(result).toEqual({ ok: true, txHash: '0xabc123' });
-    expect(prisma.platformDeposit.update).toHaveBeenCalled();
+    expect(updateDeposit).toHaveBeenCalled();
   });
 
-  it('surfaces treasury transfer failure codes', async () => {
-    vi.mocked(prisma.platformDeposit.findUnique).mockResolvedValue({
-      id: 'dep-1',
-      userId: 'user-1',
-      investorId: 'inv-1',
-      status: 'CONFIRMED',
-      amountUsd: 10,
-      provider: 'mercado_pago_qr',
-      method: 'LOCAL_RAIL',
-      txHash: null,
-      metadata: {}
-    } as never);
-    vi.mocked(prisma.user.findUnique).mockResolvedValue({
+  it('surfaces treasury transfer failure codes and releases the claim', async () => {
+    findUniqueUser.mockResolvedValue({
       walletAddress: '0x840aed84455c3a30ef23a34a4d961bc3e1d06b41',
       investorId: 'inv-1'
+    });
+    updateDeposit.mockResolvedValue({});
+    transaction.mockImplementation(async (fn: (tx: unknown) => Promise<unknown>) => {
+      const tx = {
+        $queryRaw: async () => [
+          {
+            id: 'dep-1',
+            userId: 'user-1',
+            investorId: 'inv-1',
+            status: 'CONFIRMED',
+            amountUsd: 10,
+            provider: 'mercado_pago_qr',
+            method: 'LOCAL_RAIL',
+            txHash: null,
+            metadata: {}
+          }
+        ],
+        user: { findUnique: findUniqueUser },
+        platformDeposit: { update: updateDeposit }
+      };
+      return fn(tx);
+    });
+    vi.mocked(prisma.platformDeposit.findUnique).mockResolvedValue({
+      metadata: { privyFundingClaimId: 'claim:dep-1:1' }
     } as never);
     transferTreasuryUsdc.mockResolvedValue({
       ok: false,
