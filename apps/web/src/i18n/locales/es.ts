@@ -3241,7 +3241,7 @@ export const es = {
     settlementRwaDelivered: 'Tokens RWA entregados a tu wallet.',
     settlementFailed: 'No pudimos completar la liquidación. Contactá soporte.',
     wireBankInstructionsTitle: 'Instrucciones bancarias',
-    wireAwaitingSettlement: 'Cuando llegue la transferencia, acreditamos USDC y entregamos tus RWA automáticamente.',
+    wireAwaitingSettlement: 'Cuando llegue la transferencia, acreditamos USDC en tu cuenta automáticamente.',
     fiatWalletPayNowCta: 'Pagar {amount}',
     fiatWalletQrBackup: 'O escaneá el QR',
     notConfigured: 'Este método de pago no está disponible ahora. Intentá otro.',
