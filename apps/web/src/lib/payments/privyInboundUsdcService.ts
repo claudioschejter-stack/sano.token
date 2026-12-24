@@ -481,6 +481,17 @@ export async function scanPrivyInboundForUser(userId: string): Promise<PrivyInbo
           : ethers.getAddress(
               (await provider.getTransaction(candidate.transactionHash))?.from ?? ethers.ZeroAddress
             );
+        // Platform treasury → Privy funding (MP/Pix float) is not an investor
+        // crypto deposit — recording it as inbound confused the deposit UI.
+        const treasuryRaw =
+          process.env.BASE_STABLECOIN_TREASURY_ADDRESS?.trim() ||
+          process.env.STABLECOIN_TREASURY_ADDRESS?.trim() ||
+          '';
+        if (treasuryRaw && ethers.isAddress(treasuryRaw)) {
+          if (from.toLowerCase() === ethers.getAddress(treasuryRaw).toLowerCase()) {
+            continue;
+          }
+        }
         const to = expectedTo;
         const amountUsd = Number(ethers.formatUnits(value, network.decimals));
         const recorded = await recordPrivyInboundDeposit({

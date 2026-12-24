@@ -3015,7 +3015,7 @@ export const en = {
     cryptoWalletPaymentReceivedBody: "We detected your USDC and credited tokens to your Sanova wallet.",
     cryptoWalletDepositReceivedTitle: "Deposit received!",
     cryptoWalletDepositReceivedBody:
-      "We detected the USDC you sent (for example from Ripio or another wallet) to your Sanova account. The balance is now available.",
+      "New USDC arrived in your Sanova account (Base) from an external wallet. The balance is now available.",
     cryptoWalletWaitingPayment: "Waiting for your payment · confirms automatically, no need to paste the hash",
     cryptoWalletWaitingDeposit: "Waiting for USDC in your Sanova wallet…",
     cryptoWalletAutoSettleWaiting: "Deposit detected or on the way · we will pay automatically when balance arrives",

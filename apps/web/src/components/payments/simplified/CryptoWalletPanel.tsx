@@ -137,6 +137,8 @@ export function CryptoWalletPanel({
   const phaseRef = useRef<Phase>('loading');
   phaseRef.current = phase;
   const balanceRef = useRef<number | null>(null);
+  /** Snapshot when deposit wait starts — success needs a real increase, not prior balance. */
+  const depositBaselineRef = useRef<number | null>(null);
   const cartItemsRef = useRef(cartItems);
   cartItemsRef.current = cartItems;
   const ensureReferenceRef = useRef(ensureReference);
@@ -962,12 +964,21 @@ export function CryptoWalletPanel({
           if (!cancelled && bal != null) applyKnownBalance(bal);
         }
 
+        // Deposit success must mean NEW USDC arrived — not that the wallet
+        // already holds enough from earlier MP/crypto loads (that falsely
+        // flashed "¡Depósito recibido!" the moment you opened the panel).
         if (mode === 'deposit') {
           const bal = balanceRef.current;
-          if (
-            (bal != null && bal + 1e-9 >= requiredRef.current) ||
-            (data.newInbounds && data.newInbounds.length > 0)
-          ) {
+          if (bal != null && depositBaselineRef.current == null) {
+            depositBaselineRef.current = bal;
+          }
+          const baseline = depositBaselineRef.current;
+          const gained =
+            bal != null &&
+            baseline != null &&
+            bal + 1e-9 >= baseline + Math.max(requiredRef.current, 0);
+          const sawInbound = Boolean(data.newInbounds && data.newInbounds.length > 0);
+          if (sawInbound || gained) {
             setPhase('done');
             onFundedRef.current?.();
           }
