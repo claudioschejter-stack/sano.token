@@ -114,13 +114,14 @@ async function ensureStore(userId: string): Promise<{ storeId: string; externalS
         name: 'Sanova Wallet QR',
         external_id: externalStoreId,
         location: {
-          // Sanova / Neuquén operational HQ — required by MP for tax coordinates.
-          street_name: 'Avenida Argentina',
+          // Mercado Pago validates state_name against a fixed list
+          // ("Neuquen" without accent is rejected). Use Capital Federal.
+          street_name: 'Avenida Cordoba',
           street_number: '100',
-          city_name: 'Neuquen',
-          state_name: 'Neuquen',
-          latitude: -38.9516,
-          longitude: -68.0591,
+          city_name: 'Capital Federal',
+          state_name: 'Capital Federal',
+          latitude: -34.5997,
+          longitude: -58.3816,
           reference: 'Sanova Capital'
         }
       })
