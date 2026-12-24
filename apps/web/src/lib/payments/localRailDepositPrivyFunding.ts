@@ -17,8 +17,12 @@ export async function deliverLocalRailDepositUsdcToPrivy(depositId: string): Pro
   txHash?: string;
 }> {
   const claimed = await claimLocalRailPrivyFunding(depositId);
-  if (!claimed.ok) {
-    return { ok: claimed.alreadyFunded === true, skipped: claimed.skipped, txHash: claimed.txHash };
+  if (claimed.ok === false) {
+    return {
+      ok: claimed.alreadyFunded === true,
+      skipped: claimed.skipped,
+      txHash: claimed.txHash
+    };
   }
 
   const { deposit, meta, walletAddress, amountUsd, claimId } = claimed;
