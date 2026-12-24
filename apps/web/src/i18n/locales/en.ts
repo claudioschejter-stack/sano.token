@@ -1925,7 +1925,7 @@ export const en = {
       step3Title: "Receive distributions.",
       step3Desc:
         "Participate in tokenized Participation Certificates or Debt Securities; rents reach your wallet in USDC per each issuance's information supplement.",
-      step4Title: "Participate in the Secondary Market.",
+      step4Title: "Use the secondary market.",
       step4Desc:
         "Secondary transfers among enabled investors, with KYC/AML via PSAV, whitelist and rules of the issuance's Financial Trustee."
     },

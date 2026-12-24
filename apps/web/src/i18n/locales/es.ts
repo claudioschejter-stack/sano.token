@@ -1946,7 +1946,7 @@ export const es = {
       step3Title: 'Recibe distribuciones.',
       step3Desc:
         'Participá en Certificados de Participación o Valores Representativos de Deuda tokenizados; las rentas llegan a tu wallet en USDC según el suplemento de cada emisión.',
-      step4Title: 'Participa en el Mercado Secundario.',
+      step4Title: 'Usá el mercado secundario.',
       step4Desc:
         'Transferencias secundarias entre inversores habilitados, con KYC/AML vía PSAV, whitelist y reglas del Fiduciario Financiero de la emisión.'
     },
