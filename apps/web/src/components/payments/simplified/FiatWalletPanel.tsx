@@ -48,6 +48,7 @@ type Props = {
 
 export function FiatWalletPanel({
   fiatWallet,
+  referenceId,
   country,
   amountUsd,
   mode = 'purchase',
