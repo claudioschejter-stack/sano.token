@@ -1,12 +1,12 @@
 import { prisma, Prisma } from '@sanova/database';
-import { getAddress, isAddress } from 'ethers';
-import { sendUsdcRentToInvestorWallet } from '../investor/rentPayoutService';
+import { JsonRpcProvider, getAddress, isAddress } from 'ethers';
+import { transferTreasuryUsdc } from '../blockchain/treasuryUsdcTransfer';
 
 /**
  * MP/Pix/MODO deposits credit the platform ledger when fiat is collected, but the
  * wallet UI "Saldo disponible" is the investor's Privy USDC on Base. Deliver the
- * same amount from the Sanova treasury (float against ARS in Mercado Pago) and
- * move the ledger claim into that on-chain balance.
+ * same amount from the Sanova treasury Safe (float against ARS in Mercado Pago)
+ * via the Privy Safe-owner signer, then move the ledger claim into that on-chain balance.
  */
 export async function deliverLocalRailDepositUsdcToPrivy(depositId: string): Promise<{
   ok: boolean;
@@ -29,11 +29,11 @@ export async function deliverLocalRailDepositUsdcToPrivy(depositId: string): Pro
     return { ok: true, skipped: 'already_funded', txHash: deposit.txHash };
   }
 
-  const provider = (deposit.provider ?? '').toLowerCase();
+  const providerName = (deposit.provider ?? '').toLowerCase();
   const isLocalCollector =
-    provider.includes('mercado_pago') ||
-    provider.includes('mercadopago') ||
-    provider === 'modo' ||
+    providerName.includes('mercado_pago') ||
+    providerName.includes('mercadopago') ||
+    providerName === 'modo' ||
     deposit.method === 'LOCAL_RAIL' ||
     deposit.method === 'MERCADO_PAGO';
   if (!isLocalCollector) {
@@ -54,16 +54,27 @@ export async function deliverLocalRailDepositUsdcToPrivy(depositId: string): Pro
     return { ok: false, skipped: 'invalid_amount' };
   }
 
-  const transfer = await sendUsdcRentToInvestorWallet({
-    walletAddress: getAddress(walletAddress),
-    amountUsd
-  });
-
-  if (transfer.status === 'SKIPPED') {
-    return { ok: false, skipped: transfer.reason ?? 'treasury_transfer_skipped' };
+  const rpcUrl =
+    process.env.BASE_RPC_URL?.trim() ||
+    process.env.LENDING_BASE_RPC_URL?.trim() ||
+    'https://mainnet.base.org';
+  const provider = new JsonRpcProvider(rpcUrl);
+  let transfer;
+  try {
+    transfer = await transferTreasuryUsdc({
+      provider,
+      to: getAddress(walletAddress),
+      amountUsdc: amountUsd
+    });
+  } finally {
+    provider.destroy();
   }
 
-  const txHash = transfer.txHash ?? null;
+  if (!transfer.ok) {
+    return { ok: false, skipped: transfer.code + (transfer.detail ? `:${transfer.detail}` : '') };
+  }
+
+  const txHash = transfer.txHash;
   if (!txHash) {
     return { ok: false, skipped: 'transfer_missing_tx_hash' };
   }
@@ -77,7 +88,8 @@ export async function deliverLocalRailDepositUsdcToPrivy(depositId: string): Pro
         privyWalletFunded: true,
         privyFundedTxHash: txHash,
         privyFundedAt: new Date().toISOString(),
-        privyFundedAddress: getAddress(walletAddress)
+        privyFundedAddress: getAddress(walletAddress),
+        privyFundedFrom: transfer.from
       } as Prisma.InputJsonObject
     }
   });
