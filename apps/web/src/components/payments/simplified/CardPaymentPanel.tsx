@@ -66,25 +66,23 @@ export function CardPaymentPanel({
         <p className="mt-1 text-2xl font-bold text-terminal-text">
           USD {card.totalUsd.toFixed(2)}
         </p>
-        {fundWalletOnly ? (
-          <p className="mt-0.5 text-[11px] text-terminal-muted">
-            {faceUsdc.toFixed(2)} USDC
-          </p>
-        ) : null}
+        <p className="mt-0.5 text-[11px] text-terminal-muted">
+          {fundWalletOnly
+            ? sc.cardReceivePreview.replace('{amount}', faceUsdc.toFixed(2))
+            : sc.treasuryReceivesFace.replace('{amount}', faceUsdc.toFixed(2))}
+        </p>
       </div>
 
-      {mode !== 'deposit' ? (
-        <PaymentFeeBreakdown
-          amountUsd={faceUsdc}
-          totalUsd={card.totalUsd}
-          feeLines={card.feeLines}
-          displayCurrency="USD"
-          defaultOpen
-          gatewayChargedBy={card.provider === 'privy' ? sc.feeBreakdown.chargedByPaymentProcessor : 'Macro'}
-          fxChargedBy={card.provider === 'privy' ? sc.feeBreakdown.chargedByUsdcConversion : sc.feeBreakdown.chargedByFx}
-          mode={mode}
-        />
-      ) : null}
+      <PaymentFeeBreakdown
+        amountUsd={faceUsdc}
+        totalUsd={card.totalUsd}
+        feeLines={card.feeLines}
+        displayCurrency="USD"
+        defaultOpen={mode === 'deposit'}
+        gatewayChargedBy={card.provider === 'privy' ? sc.feeBreakdown.chargedByPaymentProcessor : 'Macro'}
+        fxChargedBy={card.provider === 'privy' ? sc.feeBreakdown.chargedByUsdcConversion : sc.feeBreakdown.chargedByFx}
+        mode={mode}
+      />
 
       {card.provider === 'macro_click' ? (
         <MacroClickPayButton
@@ -98,6 +96,7 @@ export function CardPaymentPanel({
         <PrivyOnRampFundPanel
           metadata={{ country, faceUsdc, buyerPaysUsd: card.totalUsd }}
           amountUsd={card.totalUsd}
+          faceUsdc={faceUsdc}
           intent={fundWalletOnly ? 'fund_wallet' : 'pay'}
           onFunded={() => onFunded?.()}
           onError={onError}

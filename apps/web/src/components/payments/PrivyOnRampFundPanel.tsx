@@ -1,8 +1,8 @@
 'use client';
 
-import { useDepositFunds, useFiatOnramp, useFundWallet } from '@privy-io/react-auth';
+import { useDepositFunds, useFiatOnramp, useFundWallet, useHeadlessFiatOnramp } from '@privy-io/react-auth';
 import { Loader2 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { base } from 'viem/chains';
 import { usePrivyEmbeddedWallet } from '../../hooks/usePrivyEmbeddedWallet';
 import { usePrivyWalletLink } from '../../hooks/usePrivyWalletLink';
@@ -20,6 +20,8 @@ import type { VaultDepositLine } from '../../lib/web3/vaultDepositPayment';
 export type PrivyOnRampFundPanelProps = {
   metadata: Record<string, unknown> | null | undefined;
   amountUsd: number;
+  /** Face USDC that must land in the wallet after provider fees. */
+  faceUsdc?: number;
   stablecoinNetwork?: string;
   /**
    * `fund_wallet` — buy USDC into the Sanova Privy wallet and stop.
@@ -32,11 +34,34 @@ export type PrivyOnRampFundPanelProps = {
   onError?: (message: string) => void;
 };
 
+type LiveQuotePreview = {
+  provider: string;
+  subProvider: string | null;
+  paymentMethod: string;
+  sourceAmount: number | null;
+  /** Present when the provider returns how much crypto you get. */
+  destinationAmount: number | null;
+};
+
 function resolveCountry(metadata: Record<string, unknown> | null | undefined): string {
   if (typeof metadata?.country === 'string' && metadata.country.trim()) {
     return metadata.country.trim().toUpperCase();
   }
   return 'US';
+}
+
+function resolveFaceUsdc(
+  metadata: Record<string, unknown> | null | undefined,
+  faceUsdc: number | undefined,
+  amountUsd: number
+): number {
+  if (typeof faceUsdc === 'number' && Number.isFinite(faceUsdc) && faceUsdc > 0) {
+    return faceUsdc;
+  }
+  if (typeof metadata?.faceUsdc === 'number' && Number.isFinite(metadata.faceUsdc) && metadata.faceUsdc > 0) {
+    return metadata.faceUsdc;
+  }
+  return amountUsd;
 }
 
 /** Privy only means money moved when the provider confirmed — not "submitted". */
@@ -53,9 +78,25 @@ function isUserCancelled(message: string): boolean {
   return lower.includes('closed') || lower.includes('cancel') || lower.includes('exit');
 }
 
+function readDestinationAmount(quote: Record<string, unknown>): number | null {
+  const raw =
+    quote.destination_amount ??
+    quote.destinationAmount ??
+    quote.crypto_amount ??
+    quote.cryptoAmount ??
+    null;
+  if (typeof raw === 'number' && Number.isFinite(raw)) return raw;
+  if (typeof raw === 'string' && raw.trim()) {
+    const n = Number(raw);
+    return Number.isFinite(n) ? n : null;
+  }
+  return null;
+}
+
 export function PrivyOnRampFundPanel({
   metadata,
   amountUsd,
+  faceUsdc: faceUsdcProp,
   stablecoinNetwork = 'BASE',
   intent = 'pay',
   vaultDeposits,
@@ -67,17 +108,24 @@ export function PrivyOnRampFundPanel({
   const { fundWallet } = useFundWallet();
   const { depositFunds } = useDepositFunds();
   const { fund } = useFiatOnramp();
+  const { getQuotes } = useHeadlessFiatOnramp();
   const { enabled, ready, authenticated, address, ensureReady } = usePrivyEmbeddedWallet();
   const { linkPrivyWallet, linking } = usePrivyWalletLink();
   const { payToTreasury } = usePrivyTreasuryPayment();
   const { depositToVaults } = usePrivyVaultDeposit();
   const [busy, setBusy] = useState(false);
+  const [quoting, setQuoting] = useState(false);
+  const [quoteError, setQuoteError] = useState<string | null>(null);
+  const [liveQuote, setLiveQuote] = useState<LiveQuotePreview | null>(null);
   const [step, setStep] = useState<'idle' | 'funding' | 'pending' | 'paying' | 'depositing' | 'done'>(
     'idle'
   );
-  const autoStartedRef = useRef(false);
   const fundWalletOnly = intent === 'fund_wallet';
   const usesVaultDeposit = !fundWalletOnly && Boolean(vaultDeposits?.length);
+  const faceUsdc = useMemo(
+    () => resolveFaceUsdc(metadata, faceUsdcProp, amountUsd),
+    [amountUsd, faceUsdcProp, metadata]
+  );
 
   const country = useMemo(() => resolveCountry(metadata), [metadata]);
   const fiatSource = useMemo(() => resolvePrivyFiatOnRampSource(country), [country]);
@@ -93,9 +141,94 @@ export function PrivyOnRampFundPanel({
     return fiatSource.defaultAsset;
   }, [fiatSource.defaultAsset, metadata?.fiatAsset]);
 
+  const quoteUnderfunds =
+    liveQuote?.destinationAmount != null && liveQuote.destinationAmount + 1e-6 < faceUsdc;
+
+  const ensureWallet = useCallback(async () => {
+    let walletAddress = address;
+    if (!authenticated || !walletAddress) {
+      const linked = await linkPrivyWallet();
+      if (linked) walletAddress = linked;
+    }
+    if (!walletAddress) {
+      walletAddress = await ensureReady();
+      await linkPrivyWallet();
+    }
+    if (!walletAddress) throw new Error('PRIVY_WALLET_REQUIRED');
+    return walletAddress;
+  }, [address, authenticated, ensureReady, linkPrivyWallet]);
+
+  const loadLiveQuote = useCallback(async () => {
+    if (!enabled || !ready) return;
+    setQuoting(true);
+    setQuoteError(null);
+    try {
+      const walletAddress = await ensureWallet();
+      const response = await getQuotes({
+        environment: 'production',
+        source: {
+          amount: amountUsd.toFixed(2),
+          asset: (fiatAsset || 'usd').toUpperCase() as 'USD'
+        },
+        destination: {
+          address: walletAddress,
+          chain: PRIVY_FIAT_ONRAMP_BASE_CHAIN,
+          asset: DEFAULT_BASE_USDC_TOKEN_ADDRESS
+        }
+      });
+
+      const quotes = Array.isArray(response.quotes) ? response.quotes : [];
+      const preferred =
+        quotes.find((q) => String(q.provider).toLowerCase() === preferredProvider) ??
+        quotes.find((q) => String(q.payment_method).toUpperCase().includes('CARD')) ??
+        quotes[0];
+
+      if (!preferred) {
+        setLiveQuote(null);
+        setQuoteError(sc.cardOnRampQuoteUnavailable);
+        return;
+      }
+
+      const raw = preferred as unknown as Record<string, unknown>;
+      setLiveQuote({
+        provider: String(preferred.provider),
+        subProvider: preferred.sub_provider ? String(preferred.sub_provider) : null,
+        paymentMethod: String(preferred.payment_method),
+        sourceAmount:
+          typeof preferred.source_amount === 'number' ? preferred.source_amount : amountUsd,
+        destinationAmount: readDestinationAmount(raw)
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'QUOTE_FAILED';
+      if (!isUserCancelled(message)) {
+        setQuoteError(sc.cardOnRampQuoteUnavailable);
+      }
+      setLiveQuote(null);
+    } finally {
+      setQuoting(false);
+    }
+  }, [
+    amountUsd,
+    enabled,
+    ensureWallet,
+    fiatAsset,
+    getQuotes,
+    preferredProvider,
+    ready,
+    sc.cardOnRampQuoteUnavailable
+  ]);
+
+  useEffect(() => {
+    void loadLiveQuote();
+  }, [loadLiveQuote]);
+
   const runPrivyOnRamp = useCallback(async () => {
     if (!enabled || !ready) {
       onError?.('PRIVY_NOT_CONFIGURED');
+      return;
+    }
+    if (quoteUnderfunds) {
+      onError?.(sc.cardOnRampQuoteUnderfunds);
       return;
     }
 
@@ -103,36 +236,21 @@ export function PrivyOnRampFundPanel({
     setStep('funding');
 
     try {
-      let walletAddress = address;
-      if (!authenticated || !walletAddress) {
-        const linked = await linkPrivyWallet();
-        if (linked) {
-          walletAddress = linked;
-        }
-      }
-      if (!walletAddress) {
-        walletAddress = await ensureReady();
-        await linkPrivyWallet();
-      }
-      if (!walletAddress) {
-        throw new Error('PRIVY_WALLET_REQUIRED');
-      }
-
+      const walletAddress = await ensureWallet();
       const amount = amountUsd.toFixed(2);
       const sourceAssets = fiatSource.assets as Parameters<typeof fund>[0]['source']['assets'];
       const defaultAsset = fiatAsset as Parameters<typeof fund>[0]['source']['defaultAsset'];
 
       let fundStatus: string | null = null;
 
-      // Brazil: Coinbase card path. Never invent "submitted" — fundWallet resolves
-      // when the modal closes, including cancel / abandon.
       if (forceCoinbaseCard) {
         let openedCoinbase = false;
         try {
           await fundWallet({
             address: walletAddress,
             options: {
-              amount,
+              // fundWallet amount is USDC to receive when asset is USDC
+              amount: faceUsdc.toFixed(2),
               chain: base,
               asset: 'USDC',
               defaultFundingMethod: 'card',
@@ -150,7 +268,7 @@ export function PrivyOnRampFundPanel({
           await fundWallet({
             address: walletAddress,
             options: {
-              amount,
+              amount: faceUsdc.toFixed(2),
               chain: base,
               asset: 'USDC',
               defaultFundingMethod: 'exchange',
@@ -158,7 +276,6 @@ export function PrivyOnRampFundPanel({
             }
           });
         }
-        // Modal closed without a confirmed status — wait for on-chain credit, do not claim success.
         setStep('pending');
         await onFunded?.(undefined);
         return;
@@ -216,7 +333,6 @@ export function PrivyOnRampFundPanel({
       }
 
       if (fundWalletOnly) {
-        // Only "confirmed" means USDC landed. "submitted" = provider flow done, still settling.
         if (isPrivyFundConfirmed(fundStatus)) {
           setStep('done');
         } else {
@@ -226,7 +342,6 @@ export function PrivyOnRampFundPanel({
         return;
       }
 
-      // Purchase path: wait for confirmed funds before sending to treasury/vault.
       if (!isPrivyFundConfirmed(fundStatus)) {
         setStep('pending');
         await onFunded?.(undefined);
@@ -236,7 +351,7 @@ export function PrivyOnRampFundPanel({
       setStep(usesVaultDeposit ? 'depositing' : 'paying');
       const txHash = usesVaultDeposit
         ? await depositToVaults({ stablecoinNetwork, deposits: vaultDeposits! })
-        : await payToTreasury({ amountUsd, stablecoinNetwork });
+        : await payToTreasury({ amountUsd: faceUsdc, stablecoinNetwork });
       setStep('done');
       await onFunded?.(txHash);
     } catch (fundError) {
@@ -255,44 +370,39 @@ export function PrivyOnRampFundPanel({
       setBusy(false);
     }
   }, [
-    address,
     amountUsd,
-    authenticated,
     depositFunds,
     depositToVaults,
     enabled,
-    ensureReady,
+    ensureWallet,
+    faceUsdc,
     fiatAsset,
     fiatSource.assets,
     forceCoinbaseCard,
     fund,
     fundWallet,
     fundWalletOnly,
-    linkPrivyWallet,
     onError,
     onFunded,
     payToTreasury,
     preferredProvider,
+    quoteUnderfunds,
     ready,
     sc.cardOnRampCoinbaseUnavailable,
     sc.cardOnRampIncomplete,
+    sc.cardOnRampQuoteUnderfunds,
     stablecoinNetwork,
     usesVaultDeposit,
     vaultDeposits
   ]);
 
-  // Open the card form as soon as Privy is ready — no copy wall.
-  useEffect(() => {
-    if (autoStartedRef.current) return;
-    if (!enabled || !ready || busy || linking) return;
-    if (step !== 'idle') return;
-    autoStartedRef.current = true;
-    void runPrivyOnRamp();
-  }, [busy, enabled, linking, ready, runPrivyOnRamp, step]);
-
   if (!enabled) {
     return <p className="text-xs text-terminal-warning">{sc.cardOnRampNotConfigured}</p>;
   }
+
+  const providerLabel = liveQuote
+    ? liveQuote.subProvider || liveQuote.provider
+    : preferredProvider;
 
   return (
     <div className="space-y-3">
@@ -304,26 +414,55 @@ export function PrivyOnRampFundPanel({
           <span>{sc.cardOnRampPending}</span>
         </div>
       ) : (
-        <button
-          type="button"
-          disabled={busy || linking || !ready}
-          onClick={() => {
-            autoStartedRef.current = true;
-            void runPrivyOnRamp();
-          }}
-          className="flex w-full items-center justify-center gap-2 rounded-lg bg-terminal-primary px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
-        >
-          {busy || linking ? <Loader2 size={16} className="animate-spin" aria-hidden /> : null}
-          {step === 'depositing'
-            ? sc.cardOnRampExchanging
-            : step === 'paying'
-              ? sc.cardOnRampSending
-              : step === 'funding'
-                ? sc.cardOnRampOpening
-                : fundWalletOnly
-                  ? sc.cardOnRampFundCta.replace('{amount}', amountUsd.toFixed(2))
-                  : sc.cardOnRampPayCta.replace('{amount}', amountUsd.toFixed(2))}
-        </button>
+        <>
+          <div className="rounded-lg border border-terminal-border bg-terminal-bg px-3 py-3 text-sm">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-terminal-muted">{sc.cardOnRampPayLabel}</span>
+              <span className="font-semibold text-terminal-text">USD {amountUsd.toFixed(2)}</span>
+            </div>
+            <div className="mt-1.5 flex items-center justify-between gap-2">
+              <span className="text-terminal-muted">{sc.cardOnRampReceiveLabel}</span>
+              <span className="font-semibold text-terminal-text">
+                {liveQuote?.destinationAmount != null
+                  ? `${liveQuote.destinationAmount.toFixed(4)} USDC`
+                  : `${faceUsdc.toFixed(2)} USDC`}
+              </span>
+            </div>
+            <p className="mt-2 text-[11px] text-terminal-muted">
+              {quoting
+                ? sc.cardOnRampQuoteLoading
+                : sc.cardOnRampQuoteHint
+                    .replace('{provider}', providerLabel)
+                    .replace('{face}', faceUsdc.toFixed(2))}
+            </p>
+            {quoteUnderfunds ? (
+              <p className="mt-2 text-[11px] font-medium text-terminal-warning">
+                {sc.cardOnRampQuoteUnderfunds}
+              </p>
+            ) : null}
+            {quoteError && !quoteUnderfunds ? (
+              <p className="mt-2 text-[11px] text-terminal-warning">{quoteError}</p>
+            ) : null}
+          </div>
+
+          <button
+            type="button"
+            disabled={busy || linking || !ready || quoting || quoteUnderfunds}
+            onClick={() => void runPrivyOnRamp()}
+            className="flex w-full items-center justify-center gap-2 rounded-lg bg-terminal-primary px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+          >
+            {busy || linking || quoting ? (
+              <Loader2 size={16} className="animate-spin" aria-hidden />
+            ) : null}
+            {step === 'depositing'
+              ? sc.cardOnRampExchanging
+              : step === 'paying'
+                ? sc.cardOnRampSending
+                : step === 'funding'
+                  ? sc.cardOnRampOpening
+                  : sc.cardOnRampConfirmCta}
+          </button>
+        </>
       )}
     </div>
   );

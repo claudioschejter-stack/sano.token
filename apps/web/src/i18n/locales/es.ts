@@ -2989,6 +2989,7 @@ export const es = {
     cardTitle: 'Tarjeta de débito / crédito',
     cardMpHint: 'Ingresá los datos de tu tarjeta de débito o crédito.',
     cardPrivyHint: 'Visa · Mastercard',
+    cardReceivePreview: 'Debés recibir {amount} USDC',
     cardOnRampNotConfigured: 'El pago con tarjeta no está disponible en este momento.',
     cardOnRampFundTitle: 'Tarjeta',
     cardOnRampPayTitle: 'Tarjeta',
@@ -3004,6 +3005,15 @@ export const es = {
     cardOnRampExchanging: 'Canjeando…',
     cardOnRampFundCta: 'Pagar USD {amount}',
     cardOnRampPayCta: 'Pagar USD {amount}',
+    cardOnRampPayLabel: 'Pagás',
+    cardOnRampReceiveLabel: 'Recibís',
+    cardOnRampQuoteLoading: 'Verificando cotización del proveedor…',
+    cardOnRampQuoteHint:
+      'Proveedor: {provider}. Si en su pantalla ves menos de {face} USDC, cancelá.',
+    cardOnRampQuoteUnavailable: 'No pudimos verificar la cotización. Revisá el monto en el proveedor antes de pagar.',
+    cardOnRampQuoteUnderfunds:
+      'La cotización del proveedor entrega menos USDC que el monto objetivo. Cancelá y usá Mercado Pago o transferencia.',
+    cardOnRampConfirmCta: 'Verificado — continuar',
     cardOnRampCoinbaseUnavailable:
       'El pago con tarjeta aún no está habilitado para tu país. Usá billetera electrónica o transferencia, o pedile a soporte que active Coinbase Onramp en Privy.',
     cardOnRampIncomplete: 'No se completó la compra de USDC. Intentá de nuevo.',

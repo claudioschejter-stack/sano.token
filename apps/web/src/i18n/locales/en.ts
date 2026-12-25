@@ -2950,6 +2950,7 @@ export const en = {
     cardTitle: "Debit / Credit Card",
     cardMpHint: "Enter your debit or credit card details.",
     cardPrivyHint: "Visa · Mastercard",
+    cardReceivePreview: "You should receive {amount} USDC",
     cardOnRampNotConfigured: "Card payment is not available right now.",
     cardOnRampFundTitle: "Card",
     cardOnRampPayTitle: "Card",
@@ -2965,6 +2966,16 @@ export const en = {
     cardOnRampExchanging: "Exchanging…",
     cardOnRampFundCta: "Pay USD {amount}",
     cardOnRampPayCta: "Pay USD {amount}",
+    cardOnRampPayLabel: "You pay",
+    cardOnRampReceiveLabel: "You receive",
+    cardOnRampQuoteLoading: "Checking provider quote…",
+    cardOnRampQuoteHint:
+      "Provider: {provider}. If their screen shows less than {face} USDC, cancel.",
+    cardOnRampQuoteUnavailable:
+      "We could not verify the quote. Check the amount on the provider screen before paying.",
+    cardOnRampQuoteUnderfunds:
+      "The provider quote delivers less USDC than the target amount. Cancel and use Mercado Pago or wire instead.",
+    cardOnRampConfirmCta: "Verified — continue",
     cardOnRampCoinbaseUnavailable:
       "Card purchase is not enabled for your country yet. Use e-wallet or bank transfer, or ask support to enable Coinbase Onramp in Privy.",
     cardOnRampIncomplete: "USDC purchase did not complete. Please try again.",
