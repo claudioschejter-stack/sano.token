@@ -169,30 +169,37 @@ export function WireTransferPanel({
         ? instructions.amountUsd
         : wire.totalUsd;
 
+  // Keep investor-facing wire details short: bank + account + routing/IBAN + one reference.
+  // Apps like Wise only have a single "Referencia" field — do not show a separate memo/rails list.
+  const hasIbanOrClabe = Boolean(instructions?.iban || instructions?.clabe);
+  const hasLocalRouting = Boolean(
+    instructions?.routingNumber &&
+      instructions.routingNumber !== '—' &&
+      !instructions?.sortCode &&
+      !instructions?.bic
+  );
+  const showSwift =
+    Boolean(instructions?.swift && instructions.swift !== '—') &&
+    !instructions?.bic &&
+    !hasLocalRouting;
+  const beneficiaryAddress =
+    instructions?.beneficiaryAddress && instructions.beneficiaryAddress !== '—'
+      ? instructions.beneficiaryAddress
+      : undefined;
+
   const instructionRows: Array<[string, string | undefined]> = instructions
     ? [
         [pg.bridgeBankName, instructions.bankName],
         [pg.bridgeAccountName, instructions.accountName],
-        [pg.bridgeBeneficiaryAddress, instructions.beneficiaryAddress],
+        [pg.bridgeBeneficiaryAddress, beneficiaryAddress],
         [pg.bridgeIban, instructions.iban],
         [pg.bridgeBic, instructions.bic],
         [pg.bridgeClabe, instructions.clabe],
         [pg.bridgeSortCode, instructions.sortCode],
-        [
-          pg.bridgeAccountNumber,
-          instructions.iban || instructions.clabe ? undefined : instructions.accountNumber
-        ],
-        [
-          pg.bridgeRoutingNumber,
-          instructions.sortCode || instructions.bic ? undefined : instructions.routingNumber
-        ],
-        [pg.bridgeSwift, instructions.bic ? undefined : instructions.swift],
-        [pg.bridgeReference, instructions.reference],
-        [pg.bridgeMemo, instructions.memo],
-        [
-          pg.bridgeRails,
-          instructions.paymentRails?.length ? instructions.paymentRails.join(', ') : undefined
-        ]
+        [pg.bridgeAccountNumber, hasIbanOrClabe ? undefined : instructions.accountNumber],
+        [pg.bridgeRoutingNumber, hasLocalRouting ? instructions.routingNumber : undefined],
+        [pg.bridgeSwift, showSwift ? instructions.swift : undefined],
+        [pg.bridgeReference, instructions.reference]
       ]
     : [];
 

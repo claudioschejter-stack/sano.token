@@ -2969,13 +2969,14 @@ export const en = {
       "Card purchase is not enabled for your country yet. Use e-wallet or bank transfer, or ask support to enable Coinbase Onramp in Privy.",
     cardOnRampIncomplete: "USDC purchase did not complete. Please try again.",
     wireTitle: "Bank transfer",
-    wireSubtitle: "Wire or ACH to the virtual account. Include the reference exactly as shown.",
+    wireSubtitle:
+      "Transfer to the virtual account. In Wise or similar apps, paste the reference into the single reference/memo field.",
     wireSubtitleUsd:
-      "Transfer USD to the account below. Include the reference exactly as shown.",
+      "Transfer USD to the account below. In Wise: paste the payment reference into “Reference” (no separate memo needed).",
     wireMacroSubtitle: "Bank transfer · converted to USDC on Base",
     wireLoadingAccount: "Preparing destination account details…",
     wireBankInstructionsHint:
-      "Use these exact details. Without the correct reference the deposit will not credit.",
+      "You only need bank, account holder, account number, routing, and the reference. Wise has no “memo” field — use “Reference” with the value below.",
     wireLocalPayHint: "At the bank you will pay {amount} {currency}.",
     fiatWalletErrorPreparing: "We couldn't prepare the payment. Please try again.",
     fiatWalletPaymentReceivedTitle: "Payment received!",

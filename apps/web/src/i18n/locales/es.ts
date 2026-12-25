@@ -3008,13 +3008,13 @@ export const es = {
       'El pago con tarjeta aún no está habilitado para tu país. Usá billetera electrónica o transferencia, o pedile a soporte que active Coinbase Onramp en Privy.',
     cardOnRampIncomplete: 'No se completó la compra de USDC. Intentá de nuevo.',
     wireTitle: 'Transferencia bancaria',
-    wireSubtitle: 'Wire o ACH a la cuenta virtual. Incluí la referencia exactamente como se indica.',
+    wireSubtitle: 'Transferí a la cuenta virtual. En Wise u otra app, pegá la referencia en el único campo de referencia/concepto.',
     wireSubtitleUsd:
-      'Transferí en USD a la cuenta indicada. Incluí la referencia exactamente como se muestra.',
+      'Transferí USD a la cuenta de abajo. En Wise: pegá la referencia de pago en “Referencia” (no hace falta un memo aparte).',
     wireMacroSubtitle: 'Transferencia bancaria · el monto se convierte a USDC en Base',
     wireLoadingAccount: 'Preparando los datos de la cuenta destino…',
     wireBankInstructionsHint:
-      'Usá estos datos exactos. Sin la referencia correcta el depósito no se acredita.',
+      'Solo necesitás banco, titular, cuenta, routing y la referencia. En Wise no hay campo “memo”: usá “Referencia” con el valor de abajo.',
     wireLocalPayHint: 'En el banco vas a pagar {amount} {currency}.',
     fiatWalletErrorPreparing: 'No pudimos preparar el pago. Intentá nuevamente.',
     fiatWalletPaymentReceivedTitle: '¡Pago recibido!',
