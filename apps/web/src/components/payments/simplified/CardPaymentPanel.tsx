@@ -55,9 +55,7 @@ export function CardPaymentPanel({
         </div>
         <div>
           <h3 className="text-sm font-semibold text-terminal-text">{sc.cardTitle}</h3>
-          <p className="mt-0.5 text-xs text-terminal-muted">
-            {card.provider === 'privy' ? sc.cardPrivyHint : 'Visa · Mastercard · Débito'}
-          </p>
+          <p className="mt-0.5 text-xs text-terminal-muted">Visa · Mastercard</p>
         </div>
       </div>
 
@@ -68,35 +66,34 @@ export function CardPaymentPanel({
         <p className="mt-1 text-2xl font-bold text-terminal-text">
           USD {card.totalUsd.toFixed(2)}
         </p>
-        <p className="mt-0.5 text-[11px] text-terminal-muted">
-          {fundWalletOnly
-            ? sc.walletReceivesUsdc.replace('{amount}', faceUsdc.toFixed(2))
-            : sc.treasuryReceivesFace.replace('{amount}', faceUsdc.toFixed(2))}
-        </p>
+        {fundWalletOnly ? (
+          <p className="mt-0.5 text-[11px] text-terminal-muted">
+            {faceUsdc.toFixed(2)} USDC
+          </p>
+        ) : null}
       </div>
 
-      <PaymentFeeBreakdown
-        amountUsd={faceUsdc}
-        totalUsd={card.totalUsd}
-        feeLines={card.feeLines}
-        displayCurrency="USD"
-        defaultOpen={mode !== 'deposit'}
-        gatewayChargedBy={card.provider === 'privy' ? sc.feeBreakdown.chargedByPaymentProcessor : 'Macro'}
-        fxChargedBy={card.provider === 'privy' ? sc.feeBreakdown.chargedByUsdcConversion : sc.feeBreakdown.chargedByFx}
-        mode={mode}
-      />
+      {mode !== 'deposit' ? (
+        <PaymentFeeBreakdown
+          amountUsd={faceUsdc}
+          totalUsd={card.totalUsd}
+          feeLines={card.feeLines}
+          displayCurrency="USD"
+          defaultOpen
+          gatewayChargedBy={card.provider === 'privy' ? sc.feeBreakdown.chargedByPaymentProcessor : 'Macro'}
+          fxChargedBy={card.provider === 'privy' ? sc.feeBreakdown.chargedByUsdcConversion : sc.feeBreakdown.chargedByFx}
+          mode={mode}
+        />
+      ) : null}
 
       {card.provider === 'macro_click' ? (
-        <div className="space-y-2">
-          <p className="text-center text-[11px] text-terminal-muted">{sc.cardMacroHint}</p>
-          <MacroClickPayButton
-            referenceId={referenceId}
-            referenceKind="cart"
-            amountUsd={card.totalUsd}
-            currency="USD"
-            onError={onError}
-          />
-        </div>
+        <MacroClickPayButton
+          referenceId={referenceId}
+          referenceKind="cart"
+          amountUsd={card.totalUsd}
+          currency="USD"
+          onError={onError}
+        />
       ) : (
         <PrivyOnRampFundPanel
           metadata={{ country, faceUsdc, buyerPaysUsd: card.totalUsd }}

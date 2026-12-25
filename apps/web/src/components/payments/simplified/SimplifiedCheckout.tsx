@@ -269,7 +269,7 @@ export function SimplifiedCheckout({
 
   return (
     <div className={`space-y-4 ${className}`}>
-      {mode === 'deposit' ? (
+      {mode === 'deposit' && !selectedMethod ? (
         <p className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-[11px] text-terminal-text">
           {sc.fundWalletBanner}
         </p>

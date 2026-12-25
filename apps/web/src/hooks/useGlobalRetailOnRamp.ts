@@ -23,7 +23,7 @@ export type StartGlobalRetailOnRampInput = {
   preferredProvider?: GlobalOnRampProvider;
 };
 
-function isFundComplete(status: string): boolean {
+function isFundSubmittedOrConfirmed(status: string): boolean {
   return status === 'submitted' || status === 'confirmed' || status === 'success';
 }
 
@@ -122,7 +122,7 @@ export function useGlobalRetailOnRamp() {
             preferredPaymentMethod: 'CREDIT_DEBIT_CARD'
           }
         });
-        if (depositResult.method === 'fiat' && isFundComplete(depositResult.status)) {
+        if (depositResult.method === 'fiat' && isFundSubmittedOrConfirmed(depositResult.status)) {
           return { provider: 'useDepositFunds', status: depositResult.status };
         }
       } catch (depositError) {
@@ -150,7 +150,7 @@ export function useGlobalRetailOnRamp() {
         preferredPaymentMethod: 'CREDIT_DEBIT_CARD'
       });
 
-      if (!isFundComplete(fundResult.status)) {
+      if (!isFundSubmittedOrConfirmed(fundResult.status)) {
         throw new Error('PRIVY_FUND_INCOMPLETE');
       }
 

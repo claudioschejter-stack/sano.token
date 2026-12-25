@@ -2,7 +2,7 @@
 
 import { useDepositFunds, useFiatOnramp, useFundWallet } from '@privy-io/react-auth';
 import { Loader2 } from 'lucide-react';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { base } from 'viem/chains';
 import { usePrivyEmbeddedWallet } from '../../hooks/usePrivyEmbeddedWallet';
 import { usePrivyWalletLink } from '../../hooks/usePrivyWalletLink';
@@ -39,8 +39,13 @@ function resolveCountry(metadata: Record<string, unknown> | null | undefined): s
   return 'US';
 }
 
-function isPrivyFundComplete(status: string): boolean {
-  return status === 'submitted' || status === 'confirmed' || status === 'success';
+/** Privy only means money moved when the provider confirmed — not "submitted". */
+function isPrivyFundConfirmed(status: string): boolean {
+  return status === 'confirmed' || status === 'success';
+}
+
+function isPrivyFundSubmittedOrConfirmed(status: string): boolean {
+  return status === 'submitted' || isPrivyFundConfirmed(status);
 }
 
 function isUserCancelled(message: string): boolean {
@@ -67,7 +72,10 @@ export function PrivyOnRampFundPanel({
   const { payToTreasury } = usePrivyTreasuryPayment();
   const { depositToVaults } = usePrivyVaultDeposit();
   const [busy, setBusy] = useState(false);
-  const [step, setStep] = useState<'idle' | 'funding' | 'paying' | 'depositing' | 'done'>('idle');
+  const [step, setStep] = useState<'idle' | 'funding' | 'pending' | 'paying' | 'depositing' | 'done'>(
+    'idle'
+  );
+  const autoStartedRef = useRef(false);
   const fundWalletOnly = intent === 'fund_wallet';
   const usesVaultDeposit = !fundWalletOnly && Boolean(vaultDeposits?.length);
 
@@ -116,9 +124,8 @@ export function PrivyOnRampFundPanel({
 
       let fundStatus: string | null = null;
 
-      // AR/LatAm: prefer Coinbase card form first. `exchange` forces Coinbase
-      // account signup (“finish setting up your account”) before any card UI.
-      // Fall back to exchange only if the card path is unavailable.
+      // Brazil: Coinbase card path. Never invent "submitted" — fundWallet resolves
+      // when the modal closes, including cancel / abandon.
       if (forceCoinbaseCard) {
         let openedCoinbase = false;
         try {
@@ -133,7 +140,6 @@ export function PrivyOnRampFundPanel({
             }
           });
           openedCoinbase = true;
-          fundStatus = 'submitted';
         } catch (cardPathError) {
           const message = cardPathError instanceof Error ? cardPathError.message : '';
           if (isUserCancelled(message)) {
@@ -147,68 +153,82 @@ export function PrivyOnRampFundPanel({
               amount,
               chain: base,
               asset: 'USDC',
-              // Last resort: Coinbase CDP exchange funding (may require account setup).
               defaultFundingMethod: 'exchange',
               card: { preferredProvider: 'coinbase' }
             }
           });
-          fundStatus = 'submitted';
         }
-      } else {
-        try {
-          const depositResult = await depositFunds({
-            destination: {
-              wallet: walletAddress,
-              chain: PRIVY_FIAT_ONRAMP_BASE_CHAIN,
-              asset: DEFAULT_BASE_USDC_TOKEN_ADDRESS
-            },
-            fiat: {
-              source: {
-                assets: sourceAssets,
-                defaultAsset
-              },
-              environment: 'production',
-              defaultAmount: amount,
-              preferredProvider,
-              preferredPaymentMethod: 'CREDIT_DEBIT_CARD'
-            }
-          });
-          if (depositResult.method === 'fiat') {
-            fundStatus = depositResult.status;
-          }
-        } catch (depositError) {
-          const message = depositError instanceof Error ? depositError.message : '';
-          if (isUserCancelled(message)) {
-            throw depositError;
-          }
-        }
+        // Modal closed without a confirmed status — wait for on-chain credit, do not claim success.
+        setStep('pending');
+        await onFunded?.(undefined);
+        return;
+      }
 
-        if (!fundStatus) {
-          const fundResult = await fund({
+      try {
+        const depositResult = await depositFunds({
+          destination: {
+            wallet: walletAddress,
+            chain: PRIVY_FIAT_ONRAMP_BASE_CHAIN,
+            asset: DEFAULT_BASE_USDC_TOKEN_ADDRESS
+          },
+          fiat: {
             source: {
               assets: sourceAssets,
               defaultAsset
             },
-            destination: {
-              asset: DEFAULT_BASE_USDC_TOKEN_ADDRESS,
-              chain: PRIVY_FIAT_ONRAMP_BASE_CHAIN,
-              address: walletAddress
-            },
-            defaultAmount: amount,
             environment: 'production',
+            defaultAmount: amount,
             preferredProvider,
             preferredPaymentMethod: 'CREDIT_DEBIT_CARD'
-          });
-          fundStatus = fundResult.status;
+          }
+        });
+        if (depositResult.method === 'fiat') {
+          fundStatus = depositResult.status;
+        }
+      } catch (depositError) {
+        const message = depositError instanceof Error ? depositError.message : '';
+        if (isUserCancelled(message)) {
+          throw depositError;
         }
       }
 
-      if (!fundStatus || !isPrivyFundComplete(fundStatus)) {
-        throw new Error(forceCoinbaseCard ? 'COINBASE_ONRAMP_UNAVAILABLE' : 'PRIVY_FUND_INCOMPLETE');
+      if (!fundStatus) {
+        const fundResult = await fund({
+          source: {
+            assets: sourceAssets,
+            defaultAsset
+          },
+          destination: {
+            asset: DEFAULT_BASE_USDC_TOKEN_ADDRESS,
+            chain: PRIVY_FIAT_ONRAMP_BASE_CHAIN,
+            address: walletAddress
+          },
+          defaultAmount: amount,
+          environment: 'production',
+          preferredProvider,
+          preferredPaymentMethod: 'CREDIT_DEBIT_CARD'
+        });
+        fundStatus = fundResult.status;
+      }
+
+      if (!fundStatus || !isPrivyFundSubmittedOrConfirmed(fundStatus)) {
+        throw new Error('PRIVY_FUND_INCOMPLETE');
       }
 
       if (fundWalletOnly) {
-        setStep('done');
+        // Only "confirmed" means USDC landed. "submitted" = provider flow done, still settling.
+        if (isPrivyFundConfirmed(fundStatus)) {
+          setStep('done');
+        } else {
+          setStep('pending');
+        }
+        await onFunded?.(undefined);
+        return;
+      }
+
+      // Purchase path: wait for confirmed funds before sending to treasury/vault.
+      if (!isPrivyFundConfirmed(fundStatus)) {
+        setStep('pending');
         await onFunded?.(undefined);
         return;
       }
@@ -261,36 +281,37 @@ export function PrivyOnRampFundPanel({
     vaultDeposits
   ]);
 
+  // Open the card form as soon as Privy is ready — no copy wall.
+  useEffect(() => {
+    if (autoStartedRef.current) return;
+    if (!enabled || !ready || busy || linking) return;
+    if (step !== 'idle') return;
+    autoStartedRef.current = true;
+    void runPrivyOnRamp();
+  }, [busy, enabled, linking, ready, runPrivyOnRamp, step]);
+
   if (!enabled) {
     return <p className="text-xs text-terminal-warning">{sc.cardOnRampNotConfigured}</p>;
   }
 
   return (
-    <div className="space-y-3 rounded-lg border border-terminal-primary/30 bg-terminal-primary/10 px-4 py-3 text-sm text-terminal-text">
-      <p className="font-semibold text-terminal-primary">
-        {fundWalletOnly ? sc.cardOnRampFundTitle : sc.cardOnRampPayTitle}
-      </p>
-      <p className="text-xs text-terminal-muted">
-        {fundWalletOnly
-          ? sc.cardOnRampFundBody
-          : usesVaultDeposit
-            ? sc.cardOnRampVaultBody
-            : sc.cardOnRampPayBody}
-      </p>
+    <div className="space-y-3">
       {step === 'done' ? (
-        <p className="text-xs font-medium text-emerald-700">
-          {fundWalletOnly
-            ? sc.cardOnRampFundDone
-            : usesVaultDeposit
-              ? sc.cardOnRampVaultDone
-              : sc.cardOnRampPayDone}
-        </p>
+        <p className="text-sm font-medium text-emerald-700">{sc.cardOnRampFundDone}</p>
+      ) : step === 'pending' ? (
+        <div className="flex items-center justify-center gap-2 rounded-lg border border-terminal-primary/30 bg-terminal-primary/10 px-4 py-3 text-sm text-terminal-text">
+          <Loader2 size={16} className="animate-spin text-terminal-primary" aria-hidden />
+          <span>{sc.cardOnRampPending}</span>
+        </div>
       ) : (
         <button
           type="button"
           disabled={busy || linking || !ready}
-          onClick={() => void runPrivyOnRamp()}
-          className="flex w-full items-center justify-center gap-2 rounded-lg bg-terminal-primary px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+          onClick={() => {
+            autoStartedRef.current = true;
+            void runPrivyOnRamp();
+          }}
+          className="flex w-full items-center justify-center gap-2 rounded-lg bg-terminal-primary px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
         >
           {busy || linking ? <Loader2 size={16} className="animate-spin" aria-hidden /> : null}
           {step === 'depositing'
