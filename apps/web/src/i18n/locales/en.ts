@@ -2949,14 +2949,14 @@ export const en = {
     cryptoWalletOpenApp: "Open {name}",
     cardTitle: "Debit / Credit Card",
     cardMpHint: "Enter your debit or credit card details.",
-    cardPrivyHint: "Pay by card. USDC is credited to your Sanova wallet on Base.",
+    cardPrivyHint: "Pay by card (Visa/Mastercard). USDC is credited to your Sanova wallet on Base.",
     cardOnRampNotConfigured: "Card payment is not available right now.",
     cardOnRampFundTitle: "Fund your Sanova wallet with USDC",
     cardOnRampPayTitle: "Pay by card",
     cardOnRampFundBody:
-      "You buy USDC on Base with your card. USDC is credited to your Sanova wallet and ready to buy tokens.",
+      "You buy USDC on Base with your card. If Coinbase asks to “verify your information”, that is Coinbase KYC (not Sanova)—complete it once, then the card form appears. Immediate alternative: Mercado Pago.",
     cardOnRampPayBody:
-      "You buy USDC on Base with your card and we send the payment to treasury to credit your tokens.",
+      "You buy USDC on Base with your card and we send the payment to treasury. If Coinbase asks to finish account setup, complete it once; then the debit/credit form appears.",
     cardOnRampVaultBody:
       "You buy USDC on Base with your card and we automatically exchange it for tokens in your wallet.",
     cardOnRampFundDone: "USDC credited to your Sanova wallet. You can buy tokens now.",

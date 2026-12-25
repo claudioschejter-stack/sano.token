@@ -116,24 +116,44 @@ export function PrivyOnRampFundPanel({
 
       let fundStatus: string | null = null;
 
-      // AR/LatAm: Coinbase only. Never call depositFunds/useFiatOnramp here —
-      // those pick the first available quote and fall through to MoonPay when
-      // Coinbase/Stripe have no LatAm card quote. Coinbase itself must be
-      // enabled in Privy Dashboard → Funding (CDP Onramp API keys).
+      // AR/LatAm: prefer Coinbase card form first. `exchange` forces Coinbase
+      // account signup (“finish setting up your account”) before any card UI.
+      // Fall back to exchange only if the card path is unavailable.
       if (forceCoinbaseCard) {
-        await fundWallet({
-          address: walletAddress,
-          options: {
-            amount,
-            chain: base,
-            asset: 'USDC',
-            // Privy routes Coinbase via the exchange funding method once CDP
-            // keys are registered; 'card' alone still lands on MoonPay.
-            defaultFundingMethod: 'exchange',
-            card: { preferredProvider: 'coinbase' }
+        let openedCoinbase = false;
+        try {
+          await fundWallet({
+            address: walletAddress,
+            options: {
+              amount,
+              chain: base,
+              asset: 'USDC',
+              defaultFundingMethod: 'card',
+              card: { preferredProvider: 'coinbase' }
+            }
+          });
+          openedCoinbase = true;
+          fundStatus = 'submitted';
+        } catch (cardPathError) {
+          const message = cardPathError instanceof Error ? cardPathError.message : '';
+          if (isUserCancelled(message)) {
+            throw cardPathError;
           }
-        });
-        fundStatus = 'submitted';
+        }
+        if (!openedCoinbase) {
+          await fundWallet({
+            address: walletAddress,
+            options: {
+              amount,
+              chain: base,
+              asset: 'USDC',
+              // Last resort: Coinbase CDP exchange funding (may require account setup).
+              defaultFundingMethod: 'exchange',
+              card: { preferredProvider: 'coinbase' }
+            }
+          });
+          fundStatus = 'submitted';
+        }
       } else {
         try {
           const depositResult = await depositFunds({
