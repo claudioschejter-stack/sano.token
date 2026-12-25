@@ -38,8 +38,9 @@ describe('privyOnRampPolicy', () => {
     delete process.env.EBANX_API_KEY;
   });
 
-  it('prefers Coinbase for Argentina and Stripe for US/EU', () => {
-    expect(preferredPrivyCardProviderForCountry('AR')).toBe('coinbase');
+  it('prefers Stripe for Argentina/US/EU and Coinbase for Brazil (BRL)', () => {
+    expect(preferredPrivyCardProviderForCountry('AR')).toBe('stripe');
+    expect(preferredPrivyCardProviderForCountry('MX')).toBe('stripe');
     expect(preferredPrivyCardProviderForCountry('BR')).toBe('coinbase');
     expect(preferredPrivyCardProviderForCountry('US')).toBe('stripe');
     expect(preferredPrivyCardProviderForCountry('EU')).toBe('stripe');

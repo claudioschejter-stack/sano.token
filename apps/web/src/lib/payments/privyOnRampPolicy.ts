@@ -66,11 +66,13 @@ export function resolvePrivyFiatOnRampSource(country: string): {
 export type PrivyCardOnRampProvider = 'stripe' | 'coinbase' | 'moonpay';
 
 /**
- * Argentina (and nearby LatAm) get better card coverage on Coinbase Onramp than
- * Stripe's crypto onramp. US/EU keep Stripe for a lighter card-form UX.
- * Privy still falls back if the preferred provider has no quote.
+ * Prefer Stripe's card form for a direct debit/credit UX.
+ *
+ * Coinbase Onramp often forces account setup (“verify your information”) before
+ * any card UI — that blocked AR investors. Brazil keeps Coinbase for BRL local
+ * coverage; Privy still falls back if the preferred provider has no quote.
  */
-const COINBASE_PREFERRED_COUNTRIES = new Set(['AR', 'MX', 'BR', 'CO', 'CL']);
+const COINBASE_PREFERRED_COUNTRIES = new Set(['BR']);
 
 export function preferredPrivyCardProviderForCountry(country: string): PrivyCardOnRampProvider {
   const normalized = normalizePaymentCountry(country);

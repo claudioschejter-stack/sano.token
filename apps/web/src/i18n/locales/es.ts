@@ -2988,14 +2988,14 @@ export const es = {
     cryptoWalletOpenApp: 'Abrir {name}',
     cardTitle: 'Tarjeta de débito / crédito',
     cardMpHint: 'Ingresá los datos de tu tarjeta de débito o crédito.',
-    cardPrivyHint: 'Pagá con tarjeta (Visa/Mastercard). El USDC se acredita en tu wallet Sanova en Base.',
+    cardPrivyHint: 'Pagá con tarjeta vía Stripe (Visa/Mastercard). El USDC se acredita en tu wallet Sanova en Base.',
     cardOnRampNotConfigured: 'El pago con tarjeta no está disponible en este momento.',
     cardOnRampFundTitle: 'Cargar USDC a tu wallet Sanova',
     cardOnRampPayTitle: 'Pagar con tarjeta',
     cardOnRampFundBody:
-      'Comprás USDC en Base con tarjeta. Si Coinbase pide “verificar tu información”, es el KYC de Coinbase (no de Sanova): completalo una vez y después aparece el formulario de tarjeta. Alternativa inmediata: Mercado Pago.',
+      'Comprás USDC en Base con tarjeta (Stripe). El USDC se acredita en tu wallet Sanova y queda disponible para comprar tokens.',
     cardOnRampPayBody:
-      'Comprás USDC en Base con tarjeta y enviamos el pago a tesorería. Si Coinbase pide configurar la cuenta, completalo una vez; después sale el formulario de débito/crédito.',
+      'Comprás USDC en Base con tarjeta (Stripe) y enviamos el pago a tesorería para acreditar tus tokens.',
     cardOnRampVaultBody:
       'Comprás USDC en Base con tarjeta y canjeamos automáticamente por tokens en tu wallet.',
     cardOnRampFundDone: 'USDC acreditado en tu wallet Sanova. Ya podés usarlo para comprar tokens.',
