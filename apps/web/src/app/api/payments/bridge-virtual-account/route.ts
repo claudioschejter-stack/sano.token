@@ -34,13 +34,32 @@ function buildInstructionsFromBridgeAccount(
     ins?.bank_account_number ?? ins?.account_number ?? ins?.iban ?? ins?.clabe ?? '—';
   const routingNumber = ins?.bank_routing_number ?? ins?.sort_code ?? ins?.bic ?? '—';
 
+  const bankCountry =
+    currency === 'USD'
+      ? 'United States (USA)'
+      : currency === 'EUR'
+        ? 'European Union / SEPA'
+        : currency === 'MXN'
+          ? 'Mexico'
+          : currency === 'BRL'
+            ? 'Brazil'
+            : undefined;
+  const rawBankName = ins?.bank_name ?? 'Bridge Partner Bank';
+  const bankName =
+    currency === 'USD' && !/USA|United States|EE\.?\s*UU/i.test(rawBankName)
+      ? `${rawBankName} (USA)`
+      : rawBankName;
+
   return {
-    bankName: ins?.bank_name ?? 'Bridge Partner Bank',
+    bankName,
     accountName,
     accountNumber,
     routingNumber,
     swift: ins?.bic ?? (currency === 'USD' ? 'BRDGUS33' : '—'),
-    beneficiaryAddress: ins?.bank_beneficiary_address ?? ins?.bank_address ?? '—',
+    // Legal domicile of the account holder — not the US bank branch.
+    beneficiaryAddress: ins?.bank_beneficiary_address ?? '—',
+    bankAddress: ins?.bank_address,
+    bankCountry,
     reference: referenceId,
     amountUsd,
     currency,

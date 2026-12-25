@@ -39,6 +39,10 @@ export type BridgeVirtualAccountInstructions = {
   currency: string;
   memo: string;
   estimatedSettlement: string;
+  /** Receiving bank country for investor clarity (e.g. USD ACH = United States). */
+  bankCountry?: string;
+  /** Physical / partner bank address when Bridge provides it (not the company legal domicile). */
+  bankAddress?: string;
   /** Optional multi-rail fields from Bridge VA responses */
   iban?: string;
   bic?: string;

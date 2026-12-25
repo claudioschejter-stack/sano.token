@@ -2904,6 +2904,8 @@ export const es = {
     bridgeTitle: 'Transferencia bancaria',
     bridgeSubtitle: 'Wire o ACH a la cuenta virtual. Incluí la referencia exactamente como se indica.',
     bridgeBankName: 'Banco',
+    bridgeBankCountry: 'País del banco',
+    bridgeBankAddress: 'Dirección del banco',
     bridgeAccountName: 'Titular de la cuenta',
     bridgeAccountNumber: 'Número de cuenta',
     bridgeRoutingNumber: 'Routing / ABA',
@@ -2913,7 +2915,7 @@ export const es = {
     bridgeClabe: 'CLABE',
     bridgeSortCode: 'Sort code',
     bridgeRails: 'Rails de pago',
-    bridgeBeneficiaryAddress: 'Dirección del beneficiario',
+    bridgeBeneficiaryAddress: 'Domicilio legal del titular (no es la sucursal del banco)',
     bridgeReference: 'Referencia de pago',
     bridgeAmount: 'Monto a transferir',
     bridgeMemo: 'Memo / concepto',
@@ -3010,11 +3012,13 @@ export const es = {
     wireTitle: 'Transferencia bancaria',
     wireSubtitle: 'Transferí a la cuenta virtual. En Wise u otra app, pegá la referencia en el único campo de referencia/concepto.',
     wireSubtitleUsd:
-      'Transferí USD a la cuenta de abajo. En Wise: pegá la referencia de pago en “Referencia” (no hace falta un memo aparte).',
+      'Transferí USD a una cuenta bancaria en Estados Unidos (ACH). En Wise/Wells Fargo: pegá la referencia en “Referencia” (no hace falta memo aparte).',
     wireMacroSubtitle: 'Transferencia bancaria · el monto se convierte a USDC en Base',
     wireLoadingAccount: 'Preparando los datos de la cuenta destino…',
     wireBankInstructionsHint:
-      'Solo necesitás banco, titular, cuenta, routing y la referencia. En Wise no hay campo “memo”: usá “Referencia” con el valor de abajo.',
+      'El banco receptor está en Estados Unidos (USA), aunque el titular sea una empresa argentina. Transferí como depósito doméstico USD/ACH: banco, titular, cuenta, routing y referencia.',
+    wireUsBankNotice:
+      'Importante: el banco (p. ej. Lead Bank) opera en EE.UU. Usá transferencia USD doméstica / ACH a esa cuenta estadounidense. La dirección en Argentina es solo el domicilio legal del titular, no la sucursal del banco.',
     wireLocalPayHint: 'En el banco vas a pagar {amount} {currency}.',
     fiatWalletErrorPreparing: 'No pudimos preparar el pago. Intentá nuevamente.',
     fiatWalletPaymentReceivedTitle: '¡Pago recibido!',

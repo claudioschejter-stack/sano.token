@@ -190,6 +190,8 @@ export function WireTransferPanel({
   const instructionRows: Array<[string, string | undefined]> = instructions
     ? [
         [pg.bridgeBankName, instructions.bankName],
+        [pg.bridgeBankCountry, instructions.bankCountry],
+        [pg.bridgeBankAddress, instructions.bankAddress],
         [pg.bridgeAccountName, instructions.accountName],
         [pg.bridgeBeneficiaryAddress, beneficiaryAddress],
         [pg.bridgeIban, instructions.iban],
@@ -202,6 +204,7 @@ export function WireTransferPanel({
         [pg.bridgeReference, instructions.reference]
       ]
     : [];
+  const showUsBankNotice = payCurrency === 'USD';
 
   return (
     <section className="space-y-4 rounded-xl border border-terminal-border bg-terminal-card p-5">
@@ -301,6 +304,11 @@ export function WireTransferPanel({
       {instructions ? (
         <div className="space-y-2 rounded-xl border border-terminal-border bg-terminal-bg p-4">
           <p className="text-xs font-semibold text-terminal-text">{sc.wireBankInstructionsTitle}</p>
+          {showUsBankNotice ? (
+            <p className="rounded-lg border border-amber-300/60 bg-amber-50 px-3 py-2 text-[11px] font-semibold leading-relaxed text-amber-950">
+              {sc.wireUsBankNotice}
+            </p>
+          ) : null}
           <p className="text-[11px] font-semibold text-red-600">{sc.wireBankInstructionsHint}</p>
           {instructionRows.map(([label, value]) =>
             value && value !== '—' ? (

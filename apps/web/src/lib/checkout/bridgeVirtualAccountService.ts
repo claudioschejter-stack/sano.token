@@ -17,12 +17,14 @@ export function buildBridgeVirtualAccountInstructions(
   const suffix = input.referenceId.replace(/[^a-zA-Z0-9]/g, '').slice(-8).toUpperCase() || 'SANOVA';
 
   return {
-    bankName: 'Lead Bank (Bridge Partner — simulated)',
+    bankName: 'Lead Bank (USA)',
     accountName: input.investorName?.trim() || 'SANOVA CAPITAL INVESTOR',
     accountNumber: '8844-2109-7721',
     routingNumber: '101019644',
     swift: 'BRDGUS33',
-    beneficiaryAddress: '548 Market St, San Francisco, CA 94104, US',
+    beneficiaryAddress: '—',
+    bankAddress: 'Kansas City, Missouri, United States',
+    bankCountry: 'United States (USA)',
     reference: input.referenceId,
     amountUsd: input.amountUsd,
     currency: 'USD',

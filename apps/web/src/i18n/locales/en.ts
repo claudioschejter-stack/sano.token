@@ -2864,7 +2864,9 @@ export const en = {
     bridgeTitle: "Bank transfer",
     bridgeSubtitle: "Wire or ACH to the virtual account below. Include the reference exactly as shown.",
     bridgeBankName: "Bank",
-    bridgeAccountName: "Account name",
+    bridgeBankCountry: "Bank country",
+    bridgeBankAddress: "Bank address",
+    bridgeAccountName: "Account holder",
     bridgeAccountNumber: "Account number",
     bridgeRoutingNumber: "Routing / ABA",
     bridgeSwift: "SWIFT / BIC",
@@ -2873,7 +2875,7 @@ export const en = {
     bridgeClabe: "CLABE",
     bridgeSortCode: "Sort code",
     bridgeRails: "Payment rails",
-    bridgeBeneficiaryAddress: "Beneficiary address",
+    bridgeBeneficiaryAddress: "Account holder legal address (not the bank branch)",
     bridgeReference: "Payment reference",
     bridgeAmount: "Amount to transfer",
     bridgeMemo: "Memo / description",
@@ -2972,11 +2974,13 @@ export const en = {
     wireSubtitle:
       "Transfer to the virtual account. In Wise or similar apps, paste the reference into the single reference/memo field.",
     wireSubtitleUsd:
-      "Transfer USD to the account below. In Wise: paste the payment reference into “Reference” (no separate memo needed).",
+      "Transfer USD to a United States bank account (ACH). In Wise/Wells Fargo: paste the reference into “Reference” (no separate memo needed).",
     wireMacroSubtitle: "Bank transfer · converted to USDC on Base",
     wireLoadingAccount: "Preparing destination account details…",
     wireBankInstructionsHint:
-      "You only need bank, account holder, account number, routing, and the reference. Wise has no “memo” field — use “Reference” with the value below.",
+      "The receiving bank is in the United States (USA), even if the account holder is an Argentine company. Send a domestic USD/ACH transfer: bank, holder, account, routing, and reference.",
+    wireUsBankNotice:
+      "Important: the bank (e.g. Lead Bank) is in the USA. Use a domestic USD/ACH transfer to that U.S. account. Any Argentina address is only the account holder’s legal domicile, not the bank branch.",
     wireLocalPayHint: "At the bank you will pay {amount} {currency}.",
     fiatWalletErrorPreparing: "We couldn't prepare the payment. Please try again.",
     fiatWalletPaymentReceivedTitle: "Payment received!",
