@@ -3027,9 +3027,9 @@ export const es = {
     wireMacroSubtitle: 'Transferencia bancaria · el monto se convierte a USDC en Base',
     wireLoadingAccount: 'Preparando los datos de la cuenta destino…',
     wireBankInstructionsHint:
-      'El banco receptor está en Estados Unidos (USA), aunque el titular sea una empresa argentina. Transferí como depósito doméstico USD/ACH: banco, titular, cuenta, routing y referencia.',
+      'El banco receptor está en Estados Unidos (USA). ACH doméstico: routing ABA. Internacional: usá SWIFT/BIC. Incluí siempre la referencia de pago.',
     wireUsBankNotice:
-      'Importante: el banco (p. ej. Lead Bank) opera en EE.UU. Usá transferencia USD doméstica / ACH a esa cuenta estadounidense. La dirección en Argentina es solo el domicilio legal del titular, no la sucursal del banco.',
+      'Importante: el banco (p. ej. Lead Bank) opera en EE.UU. ACH/doméstico: routing ABA. Transferencia internacional: SWIFT/BIC. La dirección en Argentina es solo el domicilio legal del titular, no la sucursal del banco.',
     wireLocalPayHint: 'En el banco vas a pagar {amount} {currency}.',
     fiatWalletErrorPreparing: 'No pudimos preparar el pago. Intentá nuevamente.',
     fiatWalletPaymentReceivedTitle: '¡Pago recibido!',

@@ -32,7 +32,9 @@ function buildInstructionsFromBridgeAccount(
     ins?.bank_beneficiary_name ?? ins?.account_holder_name ?? investorName;
   const accountNumber =
     ins?.bank_account_number ?? ins?.account_number ?? ins?.iban ?? ins?.clabe ?? '—';
-  const routingNumber = ins?.bank_routing_number ?? ins?.sort_code ?? ins?.bic ?? '—';
+  const routingNumber = ins?.bank_routing_number ?? ins?.sort_code ?? '—';
+  // Bridge USD VAs: routing for ACH; SWIFT/BIC for international wires (Lead Bank / Bridge).
+  const swiftOrBic = ins?.bic?.trim() || (currency === 'USD' ? 'BRDGUS33' : undefined);
 
   const bankCountry =
     currency === 'USD'
@@ -55,7 +57,7 @@ function buildInstructionsFromBridgeAccount(
     accountName,
     accountNumber,
     routingNumber,
-    swift: ins?.bic ?? (currency === 'USD' ? 'BRDGUS33' : '—'),
+    swift: swiftOrBic ?? '—',
     // Legal domicile of the account holder — not the US bank branch.
     beneficiaryAddress: ins?.bank_beneficiary_address ?? '—',
     bankAddress: ins?.bank_address,
@@ -66,7 +68,7 @@ function buildInstructionsFromBridgeAccount(
     memo: `SANOVA-${currency}-${suffix}`,
     estimatedSettlement: settlementHintForRails(ins?.payment_rails, currency),
     iban: ins?.iban,
-    bic: ins?.bic,
+    bic: swiftOrBic,
     clabe: ins?.clabe,
     brCode: ins?.br_code,
     sortCode: ins?.sort_code,

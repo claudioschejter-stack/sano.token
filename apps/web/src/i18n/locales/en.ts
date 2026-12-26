@@ -2990,9 +2990,9 @@ export const en = {
     wireMacroSubtitle: "Bank transfer · converted to USDC on Base",
     wireLoadingAccount: "Preparing destination account details…",
     wireBankInstructionsHint:
-      "The receiving bank is in the United States (USA), even if the account holder is an Argentine company. Send a domestic USD/ACH transfer: bank, holder, account, routing, and reference.",
+      "The receiving bank is in the United States (USA). Domestic ACH: ABA routing. International wire: use SWIFT/BIC. Always include the payment reference.",
     wireUsBankNotice:
-      "Important: the bank (e.g. Lead Bank) is in the USA. Use a domestic USD/ACH transfer to that U.S. account. Any Argentina address is only the account holder’s legal domicile, not the bank branch.",
+      "Important: the bank (e.g. Lead Bank) is in the USA. Domestic ACH: ABA routing. International wire: SWIFT/BIC. Any Argentina address is only the account holder’s legal domicile, not the bank branch.",
     wireLocalPayHint: "At the bank you will pay {amount} {currency}.",
     fiatWalletErrorPreparing: "We couldn't prepare the payment. Please try again.",
     fiatWalletPaymentReceivedTitle: "Payment received!",

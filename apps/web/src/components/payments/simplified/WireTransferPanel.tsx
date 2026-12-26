@@ -169,19 +169,22 @@ export function WireTransferPanel({
         ? instructions.amountUsd
         : wire.totalUsd;
 
-  // Keep investor-facing wire details short: bank + account + routing/IBAN + one reference.
+  // Show ACH routing (domestic USD) and SWIFT/BIC (international) together.
   // Apps like Wise only have a single "Referencia" field — do not show a separate memo/rails list.
   const hasIbanOrClabe = Boolean(instructions?.iban || instructions?.clabe);
   const hasLocalRouting = Boolean(
-    instructions?.routingNumber &&
-      instructions.routingNumber !== '—' &&
-      !instructions?.sortCode &&
-      !instructions?.bic
+    instructions?.routingNumber && instructions.routingNumber !== '—' && !instructions?.sortCode
   );
-  const showSwift =
-    Boolean(instructions?.swift && instructions.swift !== '—') &&
-    !instructions?.bic &&
-    !hasLocalRouting;
+  const swiftCode =
+    instructions?.swift && instructions.swift !== '—'
+      ? instructions.swift
+      : instructions?.bic && instructions.bic !== '—'
+        ? instructions.bic
+        : undefined;
+  // Avoid a duplicate BIC row when it matches SWIFT.
+  const showBic =
+    Boolean(instructions?.bic && instructions.bic !== '—') &&
+    instructions.bic !== swiftCode;
   const beneficiaryAddress =
     instructions?.beneficiaryAddress && instructions.beneficiaryAddress !== '—'
       ? instructions.beneficiaryAddress
@@ -195,12 +198,12 @@ export function WireTransferPanel({
         [pg.bridgeAccountName, instructions.accountName],
         [pg.bridgeBeneficiaryAddress, beneficiaryAddress],
         [pg.bridgeIban, instructions.iban],
-        [pg.bridgeBic, instructions.bic],
+        [pg.bridgeBic, showBic ? instructions.bic : undefined],
         [pg.bridgeClabe, instructions.clabe],
         [pg.bridgeSortCode, instructions.sortCode],
         [pg.bridgeAccountNumber, hasIbanOrClabe ? undefined : instructions.accountNumber],
         [pg.bridgeRoutingNumber, hasLocalRouting ? instructions.routingNumber : undefined],
-        [pg.bridgeSwift, showSwift ? instructions.swift : undefined],
+        [pg.bridgeSwift, swiftCode],
         [pg.bridgeReference, instructions.reference]
       ]
     : [];
