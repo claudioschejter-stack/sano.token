@@ -9,7 +9,11 @@ import { usePrivyWalletLink } from '../../hooks/usePrivyWalletLink';
 import { usePrivyTreasuryPayment } from '../../hooks/usePrivyTreasuryPayment';
 import { usePrivyVaultDeposit } from '../../hooks/usePrivyVaultDeposit';
 import { useTranslation } from '../../i18n/LocaleProvider';
-import { sizeCardFiatForFaceUsdc } from '../../lib/payments/privyCardFiatForFace';
+import {
+  pickCardOnRampQuote,
+  privyProviderHintFromQuote,
+  sizeCardFiatForFaceUsdc
+} from '../../lib/payments/privyCardFiatForFace';
 import {
   PRIVY_FIAT_ONRAMP_BASE_CHAIN,
   preferredPrivyCardProviderForCountry,
@@ -120,6 +124,10 @@ export function PrivyOnRampFundPanel({
   const [quoteError, setQuoteError] = useState<string | null>(null);
   const [liveQuote, setLiveQuote] = useState<LiveQuotePreview | null>(null);
   const [fiatToPay, setFiatToPay] = useState<number>(amountUsd);
+  /** Provider we sized fiat for — must match depositFunds preferredProvider. */
+  const [openProvider, setOpenProvider] = useState<'stripe' | 'meld' | 'moonpay' | 'coinbase'>(
+    'stripe'
+  );
   const [step, setStep] = useState<'idle' | 'funding' | 'pending' | 'paying' | 'depositing' | 'done'>(
     'idle'
   );
@@ -166,7 +174,7 @@ export function PrivyOnRampFundPanel({
       const walletAddress = await ensureWallet();
       const asset = (fiatAsset || 'usd').toUpperCase() as 'USD';
 
-      // Probe 1: ask with face as fiat to learn the provider haircut.
+      // Probe with face as fiat to discover which provider Privy will use + haircut.
       const probe = await getQuotes({
         environment: 'production',
         source: { amount: faceUsdc.toFixed(2), asset },
@@ -178,19 +186,19 @@ export function PrivyOnRampFundPanel({
       });
 
       const quotes = Array.isArray(probe.quotes) ? probe.quotes : [];
-      const preferred =
-        quotes.find((q) => String(q.provider).toLowerCase() === preferredProvider) ??
-        quotes.find((q) => String(q.payment_method).toUpperCase().includes('CARD')) ??
-        quotes[0];
+      const preferred = pickCardOnRampQuote(quotes, preferredProvider);
 
       if (!preferred) {
+        // LatAm → size for Blockchain.com/Meld haircut (~11–12%), not Stripe.
         const sized = sizeCardFiatForFaceUsdc({
           faceUsdc,
           sourceAmount: null,
           destinationAmount: null,
-          provider: preferredProvider
+          provider: preferredProvider === 'coinbase' ? 'coinbase' : 'meld',
+          country
         });
         setLiveQuote(null);
+        setOpenProvider(preferredProvider === 'coinbase' ? 'coinbase' : 'meld');
         setFiatToPay(sized.fiatUsd);
         onFiatQuote?.(sized.fiatUsd);
         setQuoteError(sc.cardOnRampQuoteUnavailable);
@@ -198,6 +206,10 @@ export function PrivyOnRampFundPanel({
       }
 
       const raw = preferred as unknown as Record<string, unknown>;
+      const providerLabel = preferred.sub_provider
+        ? String(preferred.sub_provider)
+        : String(preferred.provider);
+      const hint = privyProviderHintFromQuote(providerLabel);
       const preview: LiveQuotePreview = {
         provider: String(preferred.provider),
         subProvider: preferred.sub_provider ? String(preferred.sub_provider) : null,
@@ -211,47 +223,49 @@ export function PrivyOnRampFundPanel({
         faceUsdc,
         sourceAmount: preview.sourceAmount,
         destinationAmount: preview.destinationAmount,
-        provider: preview.subProvider || preview.provider
+        provider: providerLabel,
+        country
       });
 
-      // Probe 2: confirm the sized fiat actually covers face USDC when destination is known.
-      if (sized.source === 'live_quote' || preview.destinationAmount == null) {
-        try {
-          const confirm = await getQuotes({
-            environment: 'production',
-            source: { amount: sized.fiatUsd.toFixed(2), asset },
-            destination: {
-              address: walletAddress,
-              chain: PRIVY_FIAT_ONRAMP_BASE_CHAIN,
-              asset: DEFAULT_BASE_USDC_TOKEN_ADDRESS
-            }
-          });
-          const confirmQuotes = Array.isArray(confirm.quotes) ? confirm.quotes : [];
-          const match =
-            confirmQuotes.find((q) => String(q.provider) === preview.provider) ?? confirmQuotes[0];
-          if (match) {
-            const dest = readDestinationAmount(match as unknown as Record<string, unknown>);
-            const src =
-              typeof match.source_amount === 'number' ? match.source_amount : sized.fiatUsd;
-            if (dest != null) {
-              preview.destinationAmount = dest;
-              preview.sourceAmount = src;
-              if (dest + 1e-6 < faceUsdc) {
-                sized = sizeCardFiatForFaceUsdc({
-                  faceUsdc,
-                  sourceAmount: src,
-                  destinationAmount: dest,
-                  provider: preview.subProvider || preview.provider
-                });
-              }
-            }
+      // Confirm with a second quote at the sized fiat when we can read destination.
+      try {
+        const confirm = await getQuotes({
+          environment: 'production',
+          source: { amount: sized.fiatUsd.toFixed(2), asset },
+          destination: {
+            address: walletAddress,
+            chain: PRIVY_FIAT_ONRAMP_BASE_CHAIN,
+            asset: DEFAULT_BASE_USDC_TOKEN_ADDRESS
           }
-        } catch {
-          /* keep first sizing */
+        });
+        const confirmQuotes = Array.isArray(confirm.quotes) ? confirm.quotes : [];
+        const match =
+          pickCardOnRampQuote(confirmQuotes, preferredProvider) ??
+          confirmQuotes.find((q) => String(q.provider) === preview.provider) ??
+          confirmQuotes[0];
+        if (match) {
+          const dest = readDestinationAmount(match as unknown as Record<string, unknown>);
+          const src = typeof match.source_amount === 'number' ? match.source_amount : sized.fiatUsd;
+          if (dest != null) {
+            preview.destinationAmount = dest;
+            preview.sourceAmount = src;
+            sized = sizeCardFiatForFaceUsdc({
+              faceUsdc,
+              sourceAmount: src,
+              destinationAmount: dest,
+              provider: providerLabel,
+              country
+            });
+          } else if (sized.estimatedUsdc + 1e-6 < faceUsdc) {
+            // No dest in API — keep provider haircut sizing (already applied).
+          }
         }
+      } catch {
+        /* keep first sizing */
       }
 
       setLiveQuote(preview);
+      setOpenProvider(hint);
       setFiatToPay(sized.fiatUsd);
       onFiatQuote?.(sized.fiatUsd);
     } catch (error) {
@@ -263,15 +277,18 @@ export function PrivyOnRampFundPanel({
         faceUsdc,
         sourceAmount: null,
         destinationAmount: null,
-        provider: preferredProvider
+        provider: preferredProvider === 'coinbase' ? 'coinbase' : 'meld',
+        country
       });
       setLiveQuote(null);
+      setOpenProvider(preferredProvider === 'coinbase' ? 'coinbase' : 'meld');
       setFiatToPay(sized.fiatUsd);
       onFiatQuote?.(sized.fiatUsd);
     } finally {
       setQuoting(false);
     }
   }, [
+    country,
     enabled,
     ensureWallet,
     faceUsdc,
@@ -331,9 +348,15 @@ export function PrivyOnRampFundPanel({
         }
       }
 
+      // Open with the same provider we sized fiat for (e.g. meld/Blockchain.com),
+      // so the predicted card charge matches what the modal shows.
       const providerOrder = forceCoinbaseCard
         ? (['coinbase', 'stripe'] as const)
-        : (['stripe', 'meld'] as const);
+        : openProvider === 'meld'
+          ? (['meld', 'stripe'] as const)
+          : openProvider === 'moonpay'
+            ? (['moonpay', 'stripe', 'meld'] as const)
+            : (['stripe', 'meld'] as const);
 
       for (const provider of providerOrder) {
         if (fundStatus) break;
@@ -379,7 +402,7 @@ export function PrivyOnRampFundPanel({
           },
           defaultAmount: fiatAmount,
           environment: 'production',
-          preferredProvider: forceCoinbaseCard ? 'coinbase' : 'stripe',
+          preferredProvider: openProvider,
           preferredPaymentMethod: 'CREDIT_DEBIT_CARD'
         });
         fundStatus = fundResult.status;
@@ -441,8 +464,8 @@ export function PrivyOnRampFundPanel({
     fundWalletOnly,
     onError,
     onFunded,
+    openProvider,
     payToTreasury,
-    preferredProvider,
     ready,
     sc.cardOnRampCoinbaseUnavailable,
     sc.cardOnRampIncomplete,

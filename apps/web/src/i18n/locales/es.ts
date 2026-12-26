@@ -3012,7 +3012,7 @@ export const es = {
     cardOnRampQuoteHint:
       'Proveedor: {provider}. Si en su pantalla ves menos de {face} USDC, cancelá.',
     cardOnRampExactHint:
-      'Para acreditar {face} USDC, el proveedor debe cobrar ~USD {fiat} ({provider}).',
+      'Predicción: pagar ~USD {fiat} con tarjeta para recibir {face} USDC ({provider}). Si el proveedor muestra menos USDC, cancelá.',
     cardOnRampQuoteUnavailable: 'Usamos una estimación de comisiones. Confirmá en el proveedor que recibís el USDC completo.',
     cardOnRampQuoteUnderfunds:
       'La cotización del proveedor entrega menos USDC que el monto objetivo. Cancelá y usá Mercado Pago o transferencia.',

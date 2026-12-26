@@ -2973,7 +2973,7 @@ export const en = {
     cardOnRampQuoteHint:
       "Provider: {provider}. If their screen shows less than {face} USDC, cancel.",
     cardOnRampExactHint:
-      "To credit {face} USDC, the provider should charge ~USD {fiat} ({provider}).",
+      "Estimate: pay ~USD {fiat} by card to receive {face} USDC ({provider}). If the provider shows less USDC, cancel.",
     cardOnRampQuoteUnavailable:
       "Using a fee estimate. Confirm on the provider that you receive the full USDC.",
     cardOnRampQuoteUnderfunds:
