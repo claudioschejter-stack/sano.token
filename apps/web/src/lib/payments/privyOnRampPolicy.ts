@@ -66,11 +66,9 @@ export function resolvePrivyFiatOnRampSource(country: string): {
 export type PrivyCardOnRampProvider = 'stripe' | 'coinbase' | 'moonpay';
 
 /**
- * Prefer Stripe's card form for a direct debit/credit UX.
- *
- * Coinbase Onramp often forces account setup (“verify your information”) before
- * any card UI — that blocked AR investors. Brazil keeps Coinbase for BRL local
- * coverage; Privy still falls back if the preferred provider has no quote.
+ * Prefer Stripe card UX. Runtime also tries Meld (Blockchain.com) before any
+ * Coinbase path — Coinbase Onramp forces account setup for many LatAm users.
+ * Brazil keeps Coinbase for BRL local coverage.
  */
 const COINBASE_PREFERRED_COUNTRIES = new Set(['BR']);
 

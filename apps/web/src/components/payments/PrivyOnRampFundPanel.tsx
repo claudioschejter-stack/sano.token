@@ -305,57 +305,64 @@ export function PrivyOnRampFundPanel({
 
       let fundStatus: string | null = null;
 
-      // Prefer USDC-denominated fundWallet so Blockchain.com / Coinbase size fiat
-      // to deliver exactly `faceUsdc` (not a fiat amount that underfunds).
-      try {
-        await fundWallet({
-          address: walletAddress,
-          options: {
-            amount: usdcAmount,
-            chain: base,
-            asset: 'USDC',
-            defaultFundingMethod: 'card',
-            ...(forceCoinbaseCard
-              ? { card: { preferredProvider: 'coinbase' as const } }
-              : {})
+      // Brazil only: Coinbase card via fundWallet. Everywhere else (incl. AR):
+      // Stripe first, then Meld (Blockchain.com). Never open fundWallet first —
+      // that routes LatAm users back to Coinbase Onramp account setup.
+      if (forceCoinbaseCard) {
+        try {
+          await fundWallet({
+            address: walletAddress,
+            options: {
+              amount: usdcAmount,
+              chain: base,
+              asset: 'USDC',
+              defaultFundingMethod: 'card',
+              card: { preferredProvider: 'coinbase' }
+            }
+          });
+          setStep('pending');
+          await onFunded?.(undefined);
+          return;
+        } catch (fundWalletError) {
+          const message = fundWalletError instanceof Error ? fundWalletError.message : '';
+          if (isUserCancelled(message)) {
+            throw fundWalletError;
           }
-        });
-        setStep('pending');
-        await onFunded?.(undefined);
-        return;
-      } catch (fundWalletError) {
-        const message = fundWalletError instanceof Error ? fundWalletError.message : '';
-        if (isUserCancelled(message)) {
-          throw fundWalletError;
         }
       }
 
-      // Fallback: fiat-denominated Privy modal with fiat pre-sized for face USDC.
-      try {
-        const depositResult = await depositFunds({
-          destination: {
-            wallet: walletAddress,
-            chain: PRIVY_FIAT_ONRAMP_BASE_CHAIN,
-            asset: DEFAULT_BASE_USDC_TOKEN_ADDRESS
-          },
-          fiat: {
-            source: {
-              assets: sourceAssets,
-              defaultAsset
+      const providerOrder = forceCoinbaseCard
+        ? (['coinbase', 'stripe'] as const)
+        : (['stripe', 'meld'] as const);
+
+      for (const provider of providerOrder) {
+        if (fundStatus) break;
+        try {
+          const depositResult = await depositFunds({
+            destination: {
+              wallet: walletAddress,
+              chain: PRIVY_FIAT_ONRAMP_BASE_CHAIN,
+              asset: DEFAULT_BASE_USDC_TOKEN_ADDRESS
             },
-            environment: 'production',
-            defaultAmount: fiatAmount,
-            preferredProvider,
-            preferredPaymentMethod: 'CREDIT_DEBIT_CARD'
+            fiat: {
+              source: {
+                assets: sourceAssets,
+                defaultAsset
+              },
+              environment: 'production',
+              defaultAmount: fiatAmount,
+              preferredProvider: provider,
+              preferredPaymentMethod: 'CREDIT_DEBIT_CARD'
+            }
+          });
+          if (depositResult.method === 'fiat') {
+            fundStatus = depositResult.status;
           }
-        });
-        if (depositResult.method === 'fiat') {
-          fundStatus = depositResult.status;
-        }
-      } catch (depositError) {
-        const message = depositError instanceof Error ? depositError.message : '';
-        if (isUserCancelled(message)) {
-          throw depositError;
+        } catch (depositError) {
+          const message = depositError instanceof Error ? depositError.message : '';
+          if (isUserCancelled(message)) {
+            throw depositError;
+          }
         }
       }
 
@@ -372,7 +379,7 @@ export function PrivyOnRampFundPanel({
           },
           defaultAmount: fiatAmount,
           environment: 'production',
-          preferredProvider,
+          preferredProvider: forceCoinbaseCard ? 'coinbase' : 'stripe',
           preferredPaymentMethod: 'CREDIT_DEBIT_CARD'
         });
         fundStatus = fundResult.status;

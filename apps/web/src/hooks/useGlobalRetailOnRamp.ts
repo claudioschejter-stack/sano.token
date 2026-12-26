@@ -102,33 +102,37 @@ export function useGlobalRetailOnRamp() {
         return { provider: 'useFundWallet', status: 'submitted' as const };
       }
 
-      try {
-        const depositResult = await depositFunds({
-          destination: {
-            wallet: walletAddress,
-            chain: PRIVY_FIAT_ONRAMP_BASE_CHAIN,
-            asset: DEFAULT_BASE_USDC_TOKEN_ADDRESS
-          },
-          fiat: {
-            source: {
-              assets: fiatSource.assets as Parameters<typeof fiatOnRamp>[0]['source']['assets'],
-              defaultAsset: fiatSource.defaultAsset as Parameters<
-                typeof fiatOnRamp
-              >[0]['source']['defaultAsset']
+      // Stripe → Meld (Blockchain.com). Do not open Coinbase for non-BR.
+      const providerOrder = ['stripe', 'meld'] as const;
+      for (const provider of providerOrder) {
+        try {
+          const depositResult = await depositFunds({
+            destination: {
+              wallet: walletAddress,
+              chain: PRIVY_FIAT_ONRAMP_BASE_CHAIN,
+              asset: DEFAULT_BASE_USDC_TOKEN_ADDRESS
             },
-            environment: 'production',
-            defaultAmount: amount,
-            preferredProvider,
-            preferredPaymentMethod: 'CREDIT_DEBIT_CARD'
+            fiat: {
+              source: {
+                assets: fiatSource.assets as Parameters<typeof fiatOnRamp>[0]['source']['assets'],
+                defaultAsset: fiatSource.defaultAsset as Parameters<
+                  typeof fiatOnRamp
+                >[0]['source']['defaultAsset']
+              },
+              environment: 'production',
+              defaultAmount: amount,
+              preferredProvider: provider,
+              preferredPaymentMethod: 'CREDIT_DEBIT_CARD'
+            }
+          });
+          if (depositResult.method === 'fiat' && isFundSubmittedOrConfirmed(depositResult.status)) {
+            return { provider: 'useDepositFunds', status: depositResult.status };
           }
-        });
-        if (depositResult.method === 'fiat' && isFundSubmittedOrConfirmed(depositResult.status)) {
-          return { provider: 'useDepositFunds', status: depositResult.status };
-        }
-      } catch (depositError) {
-        const message = depositError instanceof Error ? depositError.message : '';
-        if (isUserCancelled(message)) {
-          throw depositError;
+        } catch (depositError) {
+          const message = depositError instanceof Error ? depositError.message : '';
+          if (isUserCancelled(message)) {
+            throw depositError;
+          }
         }
       }
 
@@ -146,7 +150,7 @@ export function useGlobalRetailOnRamp() {
         },
         defaultAmount: amount,
         environment: 'production',
-        preferredProvider,
+        preferredProvider: 'stripe',
         preferredPaymentMethod: 'CREDIT_DEBIT_CARD'
       });
 
