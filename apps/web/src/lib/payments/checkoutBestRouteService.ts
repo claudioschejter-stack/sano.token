@@ -64,7 +64,8 @@ const FEES = {
   macro_card: 199,
   macro_wire: 80,
   bridge_wire: 80,
-  privy_card: 180
+  /** Covers typical Stripe/Meld card + on-ramp haircut until live quote refines. */
+  privy_card: 420
 } as const;
 
 export type CheckoutFeeLineKind =

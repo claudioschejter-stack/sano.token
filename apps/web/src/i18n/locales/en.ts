@@ -2951,6 +2951,8 @@ export const en = {
     cardMpHint: "Enter your debit or credit card details.",
     cardPrivyHint: "Visa · Mastercard",
     cardReceivePreview: "You should receive {amount} USDC",
+    cardTargetUsdcLabel: "USDC to credit",
+    cardPayExactFiat: "At the provider you will pay ~USD {amount} to receive that USDC",
     cardOnRampNotConfigured: "Card payment is not available right now.",
     cardOnRampFundTitle: "Card",
     cardOnRampPayTitle: "Card",
@@ -2966,16 +2968,18 @@ export const en = {
     cardOnRampExchanging: "Exchanging…",
     cardOnRampFundCta: "Pay USD {amount}",
     cardOnRampPayCta: "Pay USD {amount}",
-    cardOnRampPayLabel: "You pay",
+    cardOnRampPayLabel: "You pay (adjusted)",
     cardOnRampReceiveLabel: "You receive",
-    cardOnRampQuoteLoading: "Checking provider quote…",
+    cardOnRampQuoteLoading: "Calculating exact USD for your USDC…",
     cardOnRampQuoteHint:
       "Provider: {provider}. If their screen shows less than {face} USDC, cancel.",
+    cardOnRampExactHint:
+      "To credit {face} USDC, the provider should charge ~USD {fiat} ({provider}).",
     cardOnRampQuoteUnavailable:
-      "We could not verify the quote. Check the amount on the provider screen before paying.",
+      "Using a fee estimate. Confirm on the provider that you receive the full USDC.",
     cardOnRampQuoteUnderfunds:
       "The provider quote delivers less USDC than the target amount. Cancel and use Mercado Pago or wire instead.",
-    cardOnRampConfirmCta: "Verified — continue",
+    cardOnRampConfirmCta: "Continue with card",
     cardOnRampCoinbaseUnavailable:
       "Card purchase is not enabled for your country yet. Use e-wallet or bank transfer, or ask support to enable Coinbase Onramp in Privy.",
     cardOnRampIncomplete: "USDC purchase did not complete. Please try again.",

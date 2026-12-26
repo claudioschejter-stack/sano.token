@@ -9,6 +9,7 @@ import { usePrivyWalletLink } from '../../hooks/usePrivyWalletLink';
 import { usePrivyTreasuryPayment } from '../../hooks/usePrivyTreasuryPayment';
 import { usePrivyVaultDeposit } from '../../hooks/usePrivyVaultDeposit';
 import { useTranslation } from '../../i18n/LocaleProvider';
+import { sizeCardFiatForFaceUsdc } from '../../lib/payments/privyCardFiatForFace';
 import {
   PRIVY_FIAT_ONRAMP_BASE_CHAIN,
   preferredPrivyCardProviderForCountry,
@@ -19,6 +20,7 @@ import type { VaultDepositLine } from '../../lib/web3/vaultDepositPayment';
 
 export type PrivyOnRampFundPanelProps = {
   metadata: Record<string, unknown> | null | undefined;
+  /** Legacy grossed fiat from checkout quote — used only as a probe seed. */
   amountUsd: number;
   /** Face USDC that must land in the wallet after provider fees. */
   faceUsdc?: number;
@@ -28,10 +30,11 @@ export type PrivyOnRampFundPanelProps = {
    * `pay` — buy USDC then send to treasury / vault (purchase).
    */
   intent?: 'fund_wallet' | 'pay';
-  /** When set, USDC is deposited into ERC-4626 vault(s) instead of treasury transfer. */
   vaultDeposits?: VaultDepositLine[];
   onFunded?: (txHash: `0x${string}` | undefined) => void | Promise<void>;
   onError?: (message: string) => void;
+  /** Notifies parent of the live fiat the buyer will pay for `faceUsdc`. */
+  onFiatQuote?: (fiatUsd: number) => void;
 };
 
 type LiveQuotePreview = {
@@ -39,7 +42,6 @@ type LiveQuotePreview = {
   subProvider: string | null;
   paymentMethod: string;
   sourceAmount: number | null;
-  /** Present when the provider returns how much crypto you get. */
   destinationAmount: number | null;
 };
 
@@ -64,7 +66,6 @@ function resolveFaceUsdc(
   return amountUsd;
 }
 
-/** Privy only means money moved when the provider confirmed — not "submitted". */
 function isPrivyFundConfirmed(status: string): boolean {
   return status === 'confirmed' || status === 'success';
 }
@@ -101,7 +102,8 @@ export function PrivyOnRampFundPanel({
   intent = 'pay',
   vaultDeposits,
   onFunded,
-  onError
+  onError,
+  onFiatQuote
 }: PrivyOnRampFundPanelProps) {
   const t = useTranslation();
   const sc = t.simplifiedCheckout;
@@ -117,6 +119,7 @@ export function PrivyOnRampFundPanel({
   const [quoting, setQuoting] = useState(false);
   const [quoteError, setQuoteError] = useState<string | null>(null);
   const [liveQuote, setLiveQuote] = useState<LiveQuotePreview | null>(null);
+  const [fiatToPay, setFiatToPay] = useState<number>(amountUsd);
   const [step, setStep] = useState<'idle' | 'funding' | 'pending' | 'paying' | 'depositing' | 'done'>(
     'idle'
   );
@@ -141,9 +144,6 @@ export function PrivyOnRampFundPanel({
     return fiatSource.defaultAsset;
   }, [fiatSource.defaultAsset, metadata?.fiatAsset]);
 
-  const quoteUnderfunds =
-    liveQuote?.destinationAmount != null && liveQuote.destinationAmount + 1e-6 < faceUsdc;
-
   const ensureWallet = useCallback(async () => {
     let walletAddress = address;
     if (!authenticated || !walletAddress) {
@@ -164,12 +164,12 @@ export function PrivyOnRampFundPanel({
     setQuoteError(null);
     try {
       const walletAddress = await ensureWallet();
-      const response = await getQuotes({
+      const asset = (fiatAsset || 'usd').toUpperCase() as 'USD';
+
+      // Probe 1: ask with face as fiat to learn the provider haircut.
+      const probe = await getQuotes({
         environment: 'production',
-        source: {
-          amount: amountUsd.toFixed(2),
-          asset: (fiatAsset || 'usd').toUpperCase() as 'USD'
-        },
+        source: { amount: faceUsdc.toFixed(2), asset },
         destination: {
           address: walletAddress,
           chain: PRIVY_FIAT_ONRAMP_BASE_CHAIN,
@@ -177,42 +177,107 @@ export function PrivyOnRampFundPanel({
         }
       });
 
-      const quotes = Array.isArray(response.quotes) ? response.quotes : [];
+      const quotes = Array.isArray(probe.quotes) ? probe.quotes : [];
       const preferred =
         quotes.find((q) => String(q.provider).toLowerCase() === preferredProvider) ??
         quotes.find((q) => String(q.payment_method).toUpperCase().includes('CARD')) ??
         quotes[0];
 
       if (!preferred) {
+        const sized = sizeCardFiatForFaceUsdc({
+          faceUsdc,
+          sourceAmount: null,
+          destinationAmount: null,
+          provider: preferredProvider
+        });
         setLiveQuote(null);
+        setFiatToPay(sized.fiatUsd);
+        onFiatQuote?.(sized.fiatUsd);
         setQuoteError(sc.cardOnRampQuoteUnavailable);
         return;
       }
 
       const raw = preferred as unknown as Record<string, unknown>;
-      setLiveQuote({
+      const preview: LiveQuotePreview = {
         provider: String(preferred.provider),
         subProvider: preferred.sub_provider ? String(preferred.sub_provider) : null,
         paymentMethod: String(preferred.payment_method),
         sourceAmount:
-          typeof preferred.source_amount === 'number' ? preferred.source_amount : amountUsd,
+          typeof preferred.source_amount === 'number' ? preferred.source_amount : faceUsdc,
         destinationAmount: readDestinationAmount(raw)
+      };
+
+      let sized = sizeCardFiatForFaceUsdc({
+        faceUsdc,
+        sourceAmount: preview.sourceAmount,
+        destinationAmount: preview.destinationAmount,
+        provider: preview.subProvider || preview.provider
       });
+
+      // Probe 2: confirm the sized fiat actually covers face USDC when destination is known.
+      if (sized.source === 'live_quote' || preview.destinationAmount == null) {
+        try {
+          const confirm = await getQuotes({
+            environment: 'production',
+            source: { amount: sized.fiatUsd.toFixed(2), asset },
+            destination: {
+              address: walletAddress,
+              chain: PRIVY_FIAT_ONRAMP_BASE_CHAIN,
+              asset: DEFAULT_BASE_USDC_TOKEN_ADDRESS
+            }
+          });
+          const confirmQuotes = Array.isArray(confirm.quotes) ? confirm.quotes : [];
+          const match =
+            confirmQuotes.find((q) => String(q.provider) === preview.provider) ?? confirmQuotes[0];
+          if (match) {
+            const dest = readDestinationAmount(match as unknown as Record<string, unknown>);
+            const src =
+              typeof match.source_amount === 'number' ? match.source_amount : sized.fiatUsd;
+            if (dest != null) {
+              preview.destinationAmount = dest;
+              preview.sourceAmount = src;
+              if (dest + 1e-6 < faceUsdc) {
+                sized = sizeCardFiatForFaceUsdc({
+                  faceUsdc,
+                  sourceAmount: src,
+                  destinationAmount: dest,
+                  provider: preview.subProvider || preview.provider
+                });
+              }
+            }
+          }
+        } catch {
+          /* keep first sizing */
+        }
+      }
+
+      setLiveQuote(preview);
+      setFiatToPay(sized.fiatUsd);
+      onFiatQuote?.(sized.fiatUsd);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'QUOTE_FAILED';
       if (!isUserCancelled(message)) {
         setQuoteError(sc.cardOnRampQuoteUnavailable);
       }
+      const sized = sizeCardFiatForFaceUsdc({
+        faceUsdc,
+        sourceAmount: null,
+        destinationAmount: null,
+        provider: preferredProvider
+      });
       setLiveQuote(null);
+      setFiatToPay(sized.fiatUsd);
+      onFiatQuote?.(sized.fiatUsd);
     } finally {
       setQuoting(false);
     }
   }, [
-    amountUsd,
     enabled,
     ensureWallet,
+    faceUsdc,
     fiatAsset,
     getQuotes,
+    onFiatQuote,
     preferredProvider,
     ready,
     sc.cardOnRampQuoteUnavailable
@@ -227,60 +292,45 @@ export function PrivyOnRampFundPanel({
       onError?.('PRIVY_NOT_CONFIGURED');
       return;
     }
-    if (quoteUnderfunds) {
-      onError?.(sc.cardOnRampQuoteUnderfunds);
-      return;
-    }
 
     setBusy(true);
     setStep('funding');
 
     try {
       const walletAddress = await ensureWallet();
-      const amount = amountUsd.toFixed(2);
+      const fiatAmount = fiatToPay.toFixed(2);
+      const usdcAmount = faceUsdc.toFixed(2);
       const sourceAssets = fiatSource.assets as Parameters<typeof fund>[0]['source']['assets'];
       const defaultAsset = fiatAsset as Parameters<typeof fund>[0]['source']['defaultAsset'];
 
       let fundStatus: string | null = null;
 
-      if (forceCoinbaseCard) {
-        let openedCoinbase = false;
-        try {
-          await fundWallet({
-            address: walletAddress,
-            options: {
-              // fundWallet amount is USDC to receive when asset is USDC
-              amount: faceUsdc.toFixed(2),
-              chain: base,
-              asset: 'USDC',
-              defaultFundingMethod: 'card',
-              card: { preferredProvider: 'coinbase' }
-            }
-          });
-          openedCoinbase = true;
-        } catch (cardPathError) {
-          const message = cardPathError instanceof Error ? cardPathError.message : '';
-          if (isUserCancelled(message)) {
-            throw cardPathError;
+      // Prefer USDC-denominated fundWallet so Blockchain.com / Coinbase size fiat
+      // to deliver exactly `faceUsdc` (not a fiat amount that underfunds).
+      try {
+        await fundWallet({
+          address: walletAddress,
+          options: {
+            amount: usdcAmount,
+            chain: base,
+            asset: 'USDC',
+            defaultFundingMethod: 'card',
+            ...(forceCoinbaseCard
+              ? { card: { preferredProvider: 'coinbase' as const } }
+              : {})
           }
-        }
-        if (!openedCoinbase) {
-          await fundWallet({
-            address: walletAddress,
-            options: {
-              amount: faceUsdc.toFixed(2),
-              chain: base,
-              asset: 'USDC',
-              defaultFundingMethod: 'exchange',
-              card: { preferredProvider: 'coinbase' }
-            }
-          });
-        }
+        });
         setStep('pending');
         await onFunded?.(undefined);
         return;
+      } catch (fundWalletError) {
+        const message = fundWalletError instanceof Error ? fundWalletError.message : '';
+        if (isUserCancelled(message)) {
+          throw fundWalletError;
+        }
       }
 
+      // Fallback: fiat-denominated Privy modal with fiat pre-sized for face USDC.
       try {
         const depositResult = await depositFunds({
           destination: {
@@ -294,7 +344,7 @@ export function PrivyOnRampFundPanel({
               defaultAsset
             },
             environment: 'production',
-            defaultAmount: amount,
+            defaultAmount: fiatAmount,
             preferredProvider,
             preferredPaymentMethod: 'CREDIT_DEBIT_CARD'
           }
@@ -320,7 +370,7 @@ export function PrivyOnRampFundPanel({
             chain: PRIVY_FIAT_ONRAMP_BASE_CHAIN,
             address: walletAddress
           },
-          defaultAmount: amount,
+          defaultAmount: fiatAmount,
           environment: 'production',
           preferredProvider,
           preferredPaymentMethod: 'CREDIT_DEBIT_CARD'
@@ -370,7 +420,6 @@ export function PrivyOnRampFundPanel({
       setBusy(false);
     }
   }, [
-    amountUsd,
     depositFunds,
     depositToVaults,
     enabled,
@@ -378,6 +427,7 @@ export function PrivyOnRampFundPanel({
     faceUsdc,
     fiatAsset,
     fiatSource.assets,
+    fiatToPay,
     forceCoinbaseCard,
     fund,
     fundWallet,
@@ -386,11 +436,9 @@ export function PrivyOnRampFundPanel({
     onFunded,
     payToTreasury,
     preferredProvider,
-    quoteUnderfunds,
     ready,
     sc.cardOnRampCoinbaseUnavailable,
     sc.cardOnRampIncomplete,
-    sc.cardOnRampQuoteUnderfunds,
     stablecoinNetwork,
     usesVaultDeposit,
     vaultDeposits
@@ -417,37 +465,31 @@ export function PrivyOnRampFundPanel({
         <>
           <div className="rounded-lg border border-terminal-border bg-terminal-bg px-3 py-3 text-sm">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-terminal-muted">{sc.cardOnRampPayLabel}</span>
-              <span className="font-semibold text-terminal-text">USD {amountUsd.toFixed(2)}</span>
+              <span className="text-terminal-muted">{sc.cardOnRampReceiveLabel}</span>
+              <span className="font-semibold text-terminal-text">{faceUsdc.toFixed(2)} USDC</span>
             </div>
             <div className="mt-1.5 flex items-center justify-between gap-2">
-              <span className="text-terminal-muted">{sc.cardOnRampReceiveLabel}</span>
+              <span className="text-terminal-muted">{sc.cardOnRampPayLabel}</span>
               <span className="font-semibold text-terminal-text">
-                {liveQuote?.destinationAmount != null
-                  ? `${liveQuote.destinationAmount.toFixed(4)} USDC`
-                  : `${faceUsdc.toFixed(2)} USDC`}
+                {quoting ? '…' : `USD ${fiatToPay.toFixed(2)}`}
               </span>
             </div>
             <p className="mt-2 text-[11px] text-terminal-muted">
               {quoting
                 ? sc.cardOnRampQuoteLoading
-                : sc.cardOnRampQuoteHint
+                : sc.cardOnRampExactHint
                     .replace('{provider}', providerLabel)
-                    .replace('{face}', faceUsdc.toFixed(2))}
+                    .replace('{face}', faceUsdc.toFixed(2))
+                    .replace('{fiat}', fiatToPay.toFixed(2))}
             </p>
-            {quoteUnderfunds ? (
-              <p className="mt-2 text-[11px] font-medium text-terminal-warning">
-                {sc.cardOnRampQuoteUnderfunds}
-              </p>
-            ) : null}
-            {quoteError && !quoteUnderfunds ? (
+            {quoteError ? (
               <p className="mt-2 text-[11px] text-terminal-warning">{quoteError}</p>
             ) : null}
           </div>
 
           <button
             type="button"
-            disabled={busy || linking || !ready || quoting || quoteUnderfunds}
+            disabled={busy || linking || !ready || quoting || fiatToPay <= 0}
             onClick={() => void runPrivyOnRamp()}
             className="flex w-full items-center justify-center gap-2 rounded-lg bg-terminal-primary px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
           >

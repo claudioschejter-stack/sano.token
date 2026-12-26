@@ -2990,6 +2990,8 @@ export const es = {
     cardMpHint: 'Ingresá los datos de tu tarjeta de débito o crédito.',
     cardPrivyHint: 'Visa · Mastercard',
     cardReceivePreview: 'Debés recibir {amount} USDC',
+    cardTargetUsdcLabel: 'USDC a acreditar',
+    cardPayExactFiat: 'En el proveedor vas a pagar ~USD {amount} para recibir ese USDC',
     cardOnRampNotConfigured: 'El pago con tarjeta no está disponible en este momento.',
     cardOnRampFundTitle: 'Tarjeta',
     cardOnRampPayTitle: 'Tarjeta',
@@ -3005,15 +3007,17 @@ export const es = {
     cardOnRampExchanging: 'Canjeando…',
     cardOnRampFundCta: 'Pagar USD {amount}',
     cardOnRampPayCta: 'Pagar USD {amount}',
-    cardOnRampPayLabel: 'Pagás',
+    cardOnRampPayLabel: 'Pagás (ajustado)',
     cardOnRampReceiveLabel: 'Recibís',
-    cardOnRampQuoteLoading: 'Verificando cotización del proveedor…',
+    cardOnRampQuoteLoading: 'Calculando USD exactos para tu USDC…',
     cardOnRampQuoteHint:
       'Proveedor: {provider}. Si en su pantalla ves menos de {face} USDC, cancelá.',
-    cardOnRampQuoteUnavailable: 'No pudimos verificar la cotización. Revisá el monto en el proveedor antes de pagar.',
+    cardOnRampExactHint:
+      'Para acreditar {face} USDC, el proveedor debe cobrar ~USD {fiat} ({provider}).',
+    cardOnRampQuoteUnavailable: 'Usamos una estimación de comisiones. Confirmá en el proveedor que recibís el USDC completo.',
     cardOnRampQuoteUnderfunds:
       'La cotización del proveedor entrega menos USDC que el monto objetivo. Cancelá y usá Mercado Pago o transferencia.',
-    cardOnRampConfirmCta: 'Verificado — continuar',
+    cardOnRampConfirmCta: 'Continuar con tarjeta',
     cardOnRampCoinbaseUnavailable:
       'El pago con tarjeta aún no está habilitado para tu país. Usá billetera electrónica o transferencia, o pedile a soporte que active Coinbase Onramp en Privy.',
     cardOnRampIncomplete: 'No se completó la compra de USDC. Intentá de nuevo.',
