@@ -154,7 +154,9 @@ export function PwaSecondaryMarketView({ initialFeed }: Props) {
           </span>
         </div>
         <p className="mt-1 text-sm text-slate-500">{sm.subtitle}</p>
-        <p className="mt-1 text-sm text-slate-500">{sm.subtitleBuyback}</p>
+        {sm.subtitleBuyback ? (
+          <p className="mt-1 text-sm text-slate-500">{sm.subtitleBuyback}</p>
+        ) : null}
       </header>
 
       {!accountLoading && !kycApproved ? (

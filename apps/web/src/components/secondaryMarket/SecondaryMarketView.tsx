@@ -155,7 +155,7 @@ export function SecondaryMarketView({ initialFeed }: SecondaryMarketViewProps) {
         </div>
         <div className="mt-2 w-full space-y-2 text-sm text-terminal-muted md:text-base">
           <p className="w-full">{sm.subtitle}</p>
-          <p className="w-full">{sm.subtitleBuyback}</p>
+          {sm.subtitleBuyback ? <p className="w-full">{sm.subtitleBuyback}</p> : null}
         </div>
       </header>
 
